@@ -12,10 +12,13 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 
-export function AddPlayerForm() {
+interface AddPlayerFormProps {
+  currentTeam: "home" | "away";
+}
+
+export function AddPlayerForm({ currentTeam }: AddPlayerFormProps) {
   const [name, setName] = useState("");
   const [number, setNumber] = useState("");
-  const [team, setTeam] = useState("home");
   const { toast } = useToast();
 
   const addPlayer = useMutation({
@@ -25,7 +28,10 @@ export function AddPlayerForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(player),
       });
-      if (!res.ok) throw new Error("Failed to add player");
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -34,9 +40,10 @@ export function AddPlayerForm() {
       setName("");
       setNumber("");
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Error al añadir jugador",
+        description: error.message,
         variant: "destructive"
       });
     },
@@ -54,7 +61,7 @@ export function AddPlayerForm() {
     addPlayer.mutate({
       name,
       number: parseInt(number),
-      team
+      team: currentTeam
     });
   };
 
@@ -90,24 +97,11 @@ export function AddPlayerForm() {
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium mb-1">
-            Equipo
-          </label>
-          <Select value={team} onValueChange={setTeam}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Selecciona el equipo" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="home">Local</SelectItem>
-              <SelectItem value="away">Visitante</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
         <button
           type="submit"
-          className="w-full px-4 py-2 bg-[#C9082A] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
+          className={`w-full px-4 py-2 text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold ${
+            currentTeam === "home" ? "bg-[#C9082A]" : "bg-[#17408B]"
+          }`}
         >
           Añadir Jugador
         </button>

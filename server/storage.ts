@@ -35,12 +35,13 @@ export class MemStorage implements IStorage {
 
     // Si no se especifica equipo, buscar por número
     const allPlayers = Array.from(this.players.values());
-    return allPlayers.find(p => p.id === id);
+    return allPlayers.find(p => p.number === id);
   }
 
   async addPlayer(insertPlayer: InsertPlayer): Promise<Player> {
     const player: Player = {
-      id: insertPlayer.number,
+      id: Math.floor(Math.random() * 10000), // Generar ID único aleatorio
+      number: insertPlayer.number,
       points: 0,
       rebounds: 0,
       assists: 0,
@@ -51,7 +52,7 @@ export class MemStorage implements IStorage {
 
     // Verificar si ya existe un jugador con ese número en ese equipo
     if (this.players.has(key)) {
-      throw new Error(`Ya existe un jugador con el número ${player.number} en el equipo ${player.team}`);
+      throw new Error(`Ya existe un jugador con el número ${player.number} en el equipo ${player.team === 'home' ? 'Local' : 'Visitante'}`);
     }
 
     this.players.set(key, player);
@@ -64,7 +65,7 @@ export class MemStorage implements IStorage {
     rebounds?: number,
     assists?: number
   ): Promise<Player> {
-    // Buscar el jugador por ID en todos los equipos
+    // Buscar el jugador por ID
     const player = Array.from(this.players.values()).find(p => p.id === playerId);
     if (!player) throw new Error(`Jugador ${playerId} no encontrado`);
 
@@ -88,7 +89,7 @@ export class MemStorage implements IStorage {
     // Buscar el jugador
     const player = await this.getPlayer(insertEvent.playerId, insertEvent.team);
     if (!player) {
-      const teamMsg = insertEvent.team ? ` del equipo ${insertEvent.team}` : '';
+      const teamMsg = insertEvent.team ? ` del equipo ${insertEvent.team === 'home' ? 'Local' : 'Visitante'}` : '';
       throw new Error(`No existe el jugador ${insertEvent.playerId}${teamMsg}`);
     }
 

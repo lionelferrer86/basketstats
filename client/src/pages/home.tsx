@@ -14,6 +14,7 @@ export default function Home() {
     refetchInterval: 1000 // Add polling every second
   });
 
+  // Filtrar jugadores por equipo seleccionado
   const teamPlayers = players.filter(p => p.team === selectedTeam);
 
   return (
@@ -46,7 +47,7 @@ export default function Home() {
               </button>
             </div>
             <PlayerStats players={teamPlayers} />
-            <AddPlayerForm />
+            <AddPlayerForm currentTeam={selectedTeam} />
           </div>
 
           <div className="space-y-6">
