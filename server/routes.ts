@@ -20,8 +20,9 @@ async function interpretVoiceCommand(command: string) {
           TAREA:
           Analiza el comando y extrae:
           1. El número del jugador
-          2. El tipo de acción (puntos o rebote)
-          3. La cantidad de puntos (si es una anotación)
+          2. El equipo del jugador (home/away)
+          3. El tipo de acción (puntos o rebote)
+          4. La cantidad de puntos (si es una anotación)
 
           REGLAS:
           - Si el comando menciona "canasta", "anotación", "punto", "puntos" o similares, es una acción de puntos
@@ -30,13 +31,17 @@ async function interpretVoiceCommand(command: string) {
           - Si dice "rebote", "atrapó", "capturó" o similar, es una acción de rebote
           - El número del jugador puede aparecer como "número X", "el X", "#X", "jugador X" o solo "X"
           - Extrae el número del jugador incluso si está escrito con palabras
+          - El equipo puede mencionarse como:
+            * "home", "local", "casa", "locales" → "home"
+            * "away", "visitante", "visita", "visitantes" → "away"
+          - Si no se menciona el equipo, no incluyas el campo team en la respuesta
           - Si no puedes identificar claramente la acción o el jugador, responde null
 
           EJEMPLOS:
-          "tres puntos para el 22" -> { "playerId": 22, "eventType": "Anotación de 3 puntos", "points": 3 }
-          "el 5 hace una canasta" -> { "playerId": 5, "eventType": "Anotación de 2 puntos", "points": 2 }
-          "rebote para el 22" -> { "playerId": 22, "eventType": "Capturó un rebote", "rebounds": 1 }
-          "número veintidós anota tres" -> { "playerId": 22, "eventType": "Anotación de 3 puntos", "points": 3 }
+          "tres puntos para el 22 del equipo local" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
+          "el 5 visitante hace una canasta" -> { "playerId": 5, "team": "away", "eventType": "Anotación de 2 puntos", "points": 2 }
+          "rebote para el 22 de home" -> { "playerId": 22, "team": "home", "eventType": "Capturó un rebote", "rebounds": 1 }
+          "número veintidós local anota tres" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
 
           Responde SOLO con el JSON, sin texto adicional.`
         },
@@ -107,10 +112,11 @@ export function registerRoutes(app: Express): Server {
 
     try {
       // Verificar primero si el jugador existe
-      const player = await storage.getPlayer(result.data.playerId);
+      const player = await storage.getPlayer(result.data.playerId, result.data.team);
       if (!player) {
+        const teamMsg = result.data.team ? ` del equipo ${result.data.team}` : '';
         res.status(404).json({ 
-          message: `No existe ningún jugador con el número ${result.data.playerId}. Primero debes añadir al jugador al equipo.` 
+          message: `No existe ningún jugador con el número ${result.data.playerId}${teamMsg}. Primero debes añadir al jugador al equipo.` 
         });
         return;
       }
