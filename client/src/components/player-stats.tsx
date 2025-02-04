@@ -68,7 +68,16 @@ export function PlayerStats({ players }: PlayerStatsProps) {
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
+              <button
+                className="px-4 py-2 bg-[#C9082A] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
+                onClick={() => updateStats.mutate({ 
+                  playerId: player.id, 
+                  points: 3 
+                })}
+              >
+                +3 PTS
+              </button>
               <button
                 className="px-4 py-2 bg-[#C9082A] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
                 onClick={() => updateStats.mutate({ 

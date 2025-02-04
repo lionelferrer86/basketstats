@@ -47,11 +47,11 @@ export function VoiceControl() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/players"] });
-      toast({ title: "Event recorded successfully" });
+      toast({ title: "Evento registrado correctamente" });
     },
     onError: () => {
       toast({
-        title: "Failed to record event",
+        title: "Error al registrar evento",
         variant: "destructive"
       });
     }
@@ -68,7 +68,7 @@ export function VoiceControl() {
         console.log("Voice command:", command);
 
         if (command.includes("scores")) {
-          const match = command.match(/player (\d+) scores (\d+)/);
+          const match = command.match(/player (\d+) scores (2|3)/);
           if (match) {
             const [_, playerId, points] = match;
             addEvent.mutate({
@@ -98,7 +98,7 @@ export function VoiceControl() {
       toast({ title: "Control de voz desactivado" });
     } else {
       recognition.start();
-      toast({ title: "Control de voz activado - prueba diciendo 'player 1 scores 2'" });
+      toast({ title: "Control de voz activado - prueba diciendo 'player 1 scores 2' o 'player 1 scores 3'" });
     }
     setIsListening(!isListening);
   };
@@ -119,7 +119,7 @@ export function VoiceControl() {
 
       <div className="mt-4 text-sm text-gray-500">
         {isListening 
-          ? "Escuchando comandos... Prueba diciendo 'player 1 scores 2'"
+          ? "Escuchando comandos... Prueba diciendo 'player 1 scores 2' o 'player 1 scores 3'"
           : "Haz clic en el micrófono para iniciar el control de voz"
         }
       </div>
