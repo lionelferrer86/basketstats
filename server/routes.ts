@@ -21,7 +21,7 @@ async function interpretVoiceCommand(command: string) {
           Analiza el comando y extrae:
           1. El número del jugador
           2. El equipo del jugador (home/away)
-          3. El tipo de acción (puntos o rebote)
+          3. El tipo de acción (puntos, rebote o asistencia)
           4. La cantidad de puntos (si es una anotación)
 
           REGLAS:
@@ -29,6 +29,7 @@ async function interpretVoiceCommand(command: string) {
           - Si dice "dos", "2", "tres", "3", son esos puntos respectivamente
           - Si no especifica puntos en una canasta, asume 2 puntos
           - Si dice "rebote", "atrapó", "capturó" o similar, es una acción de rebote
+          - Si dice "asistencia", "pase", "asiste" o similar, es una acción de asistencia
           - El número del jugador puede aparecer como "número X", "el X", "#X", "jugador X" o solo "X"
           - Extrae el número del jugador incluso si está escrito con palabras
           - El equipo puede mencionarse como:
@@ -41,6 +42,7 @@ async function interpretVoiceCommand(command: string) {
           "tres puntos para el 22 del equipo local" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
           "el 5 visitante hace una canasta" -> { "playerId": 5, "team": "away", "eventType": "Anotación de 2 puntos", "points": 2 }
           "rebote para el 22 de home" -> { "playerId": 22, "team": "home", "eventType": "Capturó un rebote", "rebounds": 1 }
+          "asistencia del 11 local" -> { "playerId": 11, "team": "home", "eventType": "Dio una asistencia", "assists": 1 }
           "número veintidós local anota tres" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
 
           Responde SOLO con el JSON, sin texto adicional.`

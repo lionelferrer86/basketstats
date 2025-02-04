@@ -96,6 +96,15 @@ export function PlayerStats({ players }: PlayerStatsProps) {
               >
                 +REB
               </button>
+              <button
+                className="px-4 py-2 bg-[#17408B] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
+                onClick={() => updateStats.mutate({ 
+                  playerId: player.id, 
+                  assists: 1 
+                })}
+              >
+                +AST
+              </button>
             </div>
           </div>
         </Card>
