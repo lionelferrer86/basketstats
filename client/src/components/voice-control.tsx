@@ -24,6 +24,7 @@ interface SpeechRecognitionEvent {
 interface SpeechRecognition extends EventTarget {
   continuous: boolean;
   interimResults: boolean;
+  lang: string;
   onresult: (event: SpeechRecognitionEvent) => void;
   start: () => void;
   stop: () => void;
@@ -62,18 +63,19 @@ export function VoiceControl() {
       const recognition = new window.webkitSpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
+      recognition.lang = 'es-ES';  // Configurar el reconocimiento para español
 
       recognition.onresult = (event) => {
         const command = event.results[event.results.length - 1][0].transcript.toLowerCase();
-        console.log("Voice command:", command);
+        console.log("Comando de voz:", command);
 
-        if (command.includes("scores")) {
-          const match = command.match(/player (\d+) scores (2|3)/);
+        if (command.includes("anota")) {
+          const match = command.match(/jugador (\d+) anota (2|3) puntos/);
           if (match) {
             const [_, playerId, points] = match;
             addEvent.mutate({
               playerId: parseInt(playerId),
-              eventType: `Scored ${points} points`,
+              eventType: `Anotó ${points} puntos`,
               points: parseInt(points)
             });
           }
@@ -98,7 +100,7 @@ export function VoiceControl() {
       toast({ title: "Control de voz desactivado" });
     } else {
       recognition.start();
-      toast({ title: "Control de voz activado - prueba diciendo 'player 1 scores 2' o 'player 1 scores 3'" });
+      toast({ title: "Control de voz activado - prueba diciendo 'jugador 1 anota 2 puntos' o 'jugador 1 anota 3 puntos'" });
     }
     setIsListening(!isListening);
   };
@@ -119,7 +121,7 @@ export function VoiceControl() {
 
       <div className="mt-4 text-sm text-gray-500">
         {isListening 
-          ? "Escuchando comandos... Prueba diciendo 'player 1 scores 2' o 'player 1 scores 3'"
+          ? "Escuchando comandos... Prueba diciendo 'jugador 1 anota 2 puntos' o 'jugador 1 anota 3 puntos'"
           : "Haz clic en el micrófono para iniciar el control de voz"
         }
       </div>
