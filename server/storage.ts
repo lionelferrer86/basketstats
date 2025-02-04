@@ -68,6 +68,12 @@ export class MemStorage implements IStorage {
 
   async addEvent(insertEvent: InsertEvent): Promise<GameEvent> {
     const id = this.eventId++;
+
+    // Si hay puntos, primero actualizamos las estadísticas del jugador
+    if (insertEvent.points) {
+      await this.updatePlayerStats(insertEvent.playerId, insertEvent.points);
+    }
+
     const event: GameEvent = {
       id,
       timestamp: new Date(),
@@ -75,12 +81,6 @@ export class MemStorage implements IStorage {
       ...insertEvent,
     };
     this.events.set(id, event);
-
-    // Actualizar las estadísticas del jugador cuando se registra un evento
-    if (insertEvent.points) {
-      await this.updatePlayerStats(insertEvent.playerId, insertEvent.points);
-    }
-
     return event;
   }
 }
