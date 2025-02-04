@@ -5,6 +5,30 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 
+declare global {
+  interface Window {
+    webkitSpeechRecognition: new () => SpeechRecognition;
+  }
+}
+
+interface SpeechRecognitionEvent {
+  results: {
+    [key: number]: {
+      [key: number]: {
+        transcript: string;
+      };
+    };
+  };
+}
+
+interface SpeechRecognition extends EventTarget {
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: (event: SpeechRecognitionEvent) => void;
+  start: () => void;
+  stop: () => void;
+}
+
 export function VoiceControl() {
   const [isListening, setIsListening] = useState(false);
   const [recognition, setRecognition] = useState<SpeechRecognition | null>(null);
@@ -23,23 +47,26 @@ export function VoiceControl() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/players"] });
+      toast({ title: "Event recorded successfully" });
+    },
+    onError: () => {
+      toast({
+        title: "Failed to record event",
+        variant: "destructive"
+      });
     }
   });
 
   useEffect(() => {
     if (typeof window !== "undefined" && "webkitSpeechRecognition" in window) {
-      const recognition = new webkitSpeechRecognition();
+      const recognition = new window.webkitSpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
-      
+
       recognition.onresult = (event) => {
         const command = event.results[event.results.length - 1][0].transcript.toLowerCase();
-        
-        // Example commands:
-        // "player 23 scores 2 points"
-        // "player 10 gets a rebound"
-        // "player 5 assists"
-        
+        console.log("Voice command:", command);
+
         if (command.includes("scores")) {
           const match = command.match(/player (\d+) scores (\d+)/);
           if (match) {
@@ -51,7 +78,6 @@ export function VoiceControl() {
             });
           }
         }
-        // Add more command parsing as needed
       };
 
       setRecognition(recognition);
@@ -61,7 +87,7 @@ export function VoiceControl() {
   const toggleListening = () => {
     if (!recognition) {
       toast({
-        title: "Voice recognition not supported",
+        title: "El reconocimiento de voz no está soportado en este navegador",
         variant: "destructive"
       });
       return;
@@ -69,8 +95,10 @@ export function VoiceControl() {
 
     if (isListening) {
       recognition.stop();
+      toast({ title: "Control de voz desactivado" });
     } else {
       recognition.start();
+      toast({ title: "Control de voz activado - prueba diciendo 'player 1 scores 2'" });
     }
     setIsListening(!isListening);
   };
@@ -78,21 +106,21 @@ export function VoiceControl() {
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">Voice Control</h2>
+        <h2 className="text-xl font-bold">Control de Voz</h2>
         <button
           onClick={toggleListening}
           className={`p-2 rounded-full ${
             isListening ? "bg-[#C9082A]" : "bg-[#17408B]"
-          } text-white`}
+          } text-white hover:opacity-90 transition-opacity`}
         >
-          {isListening ? <Mic /> : <MicOff />}
+          {isListening ? <Mic className="h-6 w-6" /> : <MicOff className="h-6 w-6" />}
         </button>
       </div>
-      
+
       <div className="mt-4 text-sm text-gray-500">
         {isListening 
-          ? "Listening for commands..."
-          : "Click the microphone to start voice control"
+          ? "Escuchando comandos... Prueba diciendo 'player 1 scores 2'"
+          : "Haz clic en el micrófono para iniciar el control de voz"
         }
       </div>
     </Card>

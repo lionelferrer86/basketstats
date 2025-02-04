@@ -10,7 +10,7 @@ interface PlayerStatsProps {
 
 export function PlayerStats({ players }: PlayerStatsProps) {
   const { toast } = useToast();
-  
+
   const updateStats = useMutation({
     mutationFn: async ({ 
       playerId, 
@@ -33,11 +33,11 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/players"] });
-      toast({ title: "Stats updated successfully" });
+      toast({ title: "Estadísticas actualizadas" });
     },
     onError: () => {
       toast({ 
-        title: "Failed to update stats",
+        title: "Error al actualizar estadísticas",
         variant: "destructive"
       });
     },
@@ -46,8 +46,8 @@ export function PlayerStats({ players }: PlayerStatsProps) {
   return (
     <div className="space-y-4">
       {players.map(player => (
-        <Card key={player.id} className="p-4">
-          <div className="flex justify-between items-center">
+        <Card key={player.id} className="p-4 hover:shadow-lg transition-shadow">
+          <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
             <div>
               <h3 className="text-lg font-bold">
                 #{player.number} {player.name}
@@ -55,22 +55,22 @@ export function PlayerStats({ players }: PlayerStatsProps) {
               <div className="grid grid-cols-3 gap-4 mt-2">
                 <div>
                   <div className="text-sm text-gray-500">PTS</div>
-                  <div className="font-bold">{player.points}</div>
+                  <div className="font-bold text-lg">{player.points}</div>
                 </div>
                 <div>
                   <div className="text-sm text-gray-500">REB</div>
-                  <div className="font-bold">{player.rebounds}</div>
+                  <div className="font-bold text-lg">{player.rebounds}</div>
                 </div>
                 <div>
                   <div className="text-sm text-gray-500">AST</div>
-                  <div className="font-bold">{player.assists}</div>
+                  <div className="font-bold text-lg">{player.assists}</div>
                 </div>
               </div>
             </div>
-            
-            <div className="space-x-2">
+
+            <div className="flex gap-2">
               <button
-                className="px-2 py-1 bg-[#C9082A] text-white rounded"
+                className="px-4 py-2 bg-[#C9082A] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
                 onClick={() => updateStats.mutate({ 
                   playerId: player.id, 
                   points: 2 
@@ -79,7 +79,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
                 +2 PTS
               </button>
               <button
-                className="px-2 py-1 bg-[#17408B] text-white rounded"
+                className="px-4 py-2 bg-[#17408B] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
                 onClick={() => updateStats.mutate({ 
                   playerId: player.id, 
                   rebounds: 1 
