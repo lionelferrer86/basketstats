@@ -24,17 +24,19 @@ async function interpretVoiceCommand(command: string) {
           3. La cantidad de puntos (si es una anotación)
 
           REGLAS:
-          - Si el comando menciona "canasta", "anotación", o similares, es una acción de puntos
-          - Si dice "dos" o "2", son 2 puntos
-          - Si dice "tres" o "3", son 3 puntos
-          - Si dice "rebote" o similar, es una acción de rebote
-          - El número del jugador puede aparecer como "número X", "el X", o solo "X"
+          - Si el comando menciona "canasta", "anotación", "punto", "puntos" o similares, es una acción de puntos
+          - Si dice "dos", "2", "tres", "3", son esos puntos respectivamente
+          - Si no especifica puntos en una canasta, asume 2 puntos
+          - Si dice "rebote", "atrapó", "capturó" o similar, es una acción de rebote
+          - El número del jugador puede aparecer como "número X", "el X", "#X", "jugador X" o solo "X"
+          - Extrae el número del jugador incluso si está escrito con palabras
           - Si no puedes identificar claramente la acción o el jugador, responde null
 
           EJEMPLOS:
           "tres puntos para el 22" -> { "playerId": 22, "eventType": "Anotación de 3 puntos", "points": 3 }
           "el 5 hace una canasta" -> { "playerId": 5, "eventType": "Anotación de 2 puntos", "points": 2 }
           "rebote para el 22" -> { "playerId": 22, "eventType": "Capturó un rebote", "rebounds": 1 }
+          "número veintidós anota tres" -> { "playerId": 22, "eventType": "Anotación de 3 puntos", "points": 3 }
 
           Responde SOLO con el JSON, sin texto adicional.`
         },
@@ -54,7 +56,7 @@ async function interpretVoiceCommand(command: string) {
     if (error.status === 429) {
       throw new Error("Límite de API excedido. Por favor intenta más tarde.");
     }
-    return null;
+    throw new Error("Error al procesar el comando: " + error.message);
   }
 }
 
@@ -109,7 +111,7 @@ export function registerRoutes(app: Express): Server {
   app.post("/api/interpret-command", async (req, res) => {
     const { command } = req.body;
     if (!command) {
-      res.status(400).json({ message: "Command is required" });
+      res.status(400).json({ message: "El comando es requerido" });
       return;
     }
 
