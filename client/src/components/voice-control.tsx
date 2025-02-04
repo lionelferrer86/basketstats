@@ -11,7 +11,7 @@ export function VoiceControl() {
   const { toast } = useToast();
 
   const addEvent = useMutation({
-    mutationFn: async (event: { playerId: number; eventType: string; points?: number; rebounds?: number }) => {
+    mutationFn: async (event: { playerId: number; eventType: string; points?: number; rebounds?: number; assists?: number }) => {
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -67,16 +67,23 @@ export function VoiceControl() {
   useEffect(() => {
     if (typeof window !== "undefined" && "webkitSpeechRecognition" in window) {
       const recognition = new (window as any).webkitSpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
+      recognition.continuous = false; // Cambiado a false para evitar múltiples eventos
+      recognition.interimResults = false; // Cambiado a false para solo recibir resultados finales
       recognition.lang = 'es-ES';
 
       recognition.onresult = async (event: any) => {
         const lastResult = Array.from(event.results).pop();
         if (lastResult && lastResult.isFinal) {
-          const command = lastResult[0].transcript;
+          const command = lastResult[0].transcript.trim();
           console.log("Comando recibido:", command);
-          interpretCommand.mutate(command);
+
+          // Detener el reconocimiento antes de procesar el comando
+          recognition.stop();
+          setIsListening(false);
+
+          if (command) {
+            interpretCommand.mutate(command);
+          }
         }
       };
 
@@ -90,7 +97,21 @@ export function VoiceControl() {
         setIsListening(false);
       };
 
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
       setRecognition(recognition);
+
+      // Cleanup al desmontar el componente
+      return () => {
+        if (recognition) {
+          recognition.stop();
+          recognition.onresult = null;
+          recognition.onerror = null;
+          recognition.onend = null;
+        }
+      };
     }
   }, []);
 
