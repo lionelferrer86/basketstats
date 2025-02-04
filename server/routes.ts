@@ -104,8 +104,24 @@ export function registerRoutes(app: Express): Server {
       res.status(400).json({ message: "Invalid event data" });
       return;
     }
-    const event = await storage.addEvent(result.data);
-    res.json(event);
+
+    try {
+      // Verificar primero si el jugador existe
+      const player = await storage.getPlayer(result.data.playerId);
+      if (!player) {
+        res.status(404).json({ 
+          message: `No existe ningún jugador con el número ${result.data.playerId}. Primero debes añadir al jugador al equipo.` 
+        });
+        return;
+      }
+
+      const event = await storage.addEvent(result.data);
+      res.json(event);
+    } catch (error: any) {
+      res.status(500).json({ 
+        message: error.message || "Error al registrar el evento" 
+      });
+    }
   });
 
   app.post("/api/interpret-command", async (req, res) => {

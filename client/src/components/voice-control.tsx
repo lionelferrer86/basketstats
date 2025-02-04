@@ -28,9 +28,10 @@ export function VoiceControl() {
       queryClient.invalidateQueries({ queryKey: ["/api/players"] });
       toast({ title: "Evento registrado correctamente" });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Error al registrar evento",
+        description: error.message,
         variant: "destructive"
       });
     }
@@ -131,7 +132,7 @@ export function VoiceControl() {
 
       <div className="mt-4 text-sm text-gray-500">
         {isListening 
-          ? "Escuchando... Di por ejemplo:\n'3 puntos para el 22' o 'rebote para el 5'"
+          ? "Escuchando... Di por ejemplo:\n'3 puntos para el 22' o 'rebote para el 22'"
           : "Haz clic en el micrófono para activar el control de voz"
         }
       </div>
