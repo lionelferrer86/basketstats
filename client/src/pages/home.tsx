@@ -4,11 +4,15 @@ import { PlayerStats } from "@/components/player-stats";
 import { EventList } from "@/components/event-list";
 import { VoiceControl } from "@/components/voice-control";
 import { AddPlayerForm } from "@/components/add-player-form";
+import { TeamSettings } from "@/components/team-settings";
+import { useTeamNames } from "@/contexts/TeamContext";
 import { useQuery } from "@tanstack/react-query";
 import type { Player } from "@shared/schema";
 
 export default function Home() {
   const [selectedTeam, setSelectedTeam] = useState<"home" | "away">("home");
+  const { teamNames } = useTeamNames();
+
   const { data: players = [] } = useQuery<Player[]>({ 
     queryKey: ["/api/players"],
     refetchInterval: 1000 // Add polling every second
@@ -33,7 +37,7 @@ export default function Home() {
                 } hover:opacity-90 transition-colors`}
                 onClick={() => setSelectedTeam("home")}
               >
-                Equipo Local
+                {teamNames.home}
               </button>
               <button
                 className={`px-4 py-2 rounded ${
@@ -43,7 +47,7 @@ export default function Home() {
                 } hover:opacity-90 transition-colors`}
                 onClick={() => setSelectedTeam("away")}
               >
-                Equipo Visitante
+                {teamNames.away}
               </button>
             </div>
             <PlayerStats players={teamPlayers} />
@@ -51,6 +55,7 @@ export default function Home() {
           </div>
 
           <div className="space-y-6">
+            <TeamSettings />
             <VoiceControl />
             <EventList />
           </div>
