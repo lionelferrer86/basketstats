@@ -105,6 +105,11 @@ export class MemStorage implements IStorage {
       await this.updatePlayerStats(player.id, undefined, 1);
     }
 
+    // Si hay asistencias, actualizamos las estadísticas
+    if (insertEvent.points === undefined && insertEvent.eventType.toLowerCase().includes('asistencia')) {
+      await this.updatePlayerStats(player.id, undefined, undefined, 1);
+    }
+
     const event: GameEvent = {
       id,
       timestamp: new Date(),
