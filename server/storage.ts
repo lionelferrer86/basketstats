@@ -31,15 +31,14 @@ export class MemStorage implements IStorage {
   }
 
   async addPlayer(insertPlayer: InsertPlayer): Promise<Player> {
-    const id = this.playerId++;
     const player: Player = {
-      id,
+      id: insertPlayer.number, // Usamos el número del jugador como ID
       points: 0,
       rebounds: 0,
       assists: 0,
       ...insertPlayer,
     };
-    this.players.set(id, player);
+    this.players.set(player.id, player);
     return player;
   }
 
@@ -50,7 +49,7 @@ export class MemStorage implements IStorage {
     assists?: number
   ): Promise<Player> {
     const player = await this.getPlayer(playerId);
-    if (!player) throw new Error("Player not found");
+    if (!player) throw new Error(`Jugador ${playerId} no encontrado`);
 
     const updatedPlayer = {
       ...player,
@@ -67,6 +66,11 @@ export class MemStorage implements IStorage {
   }
 
   async addEvent(insertEvent: InsertEvent): Promise<GameEvent> {
+    const player = await this.getPlayer(insertEvent.playerId);
+    if (!player) {
+      throw new Error(`No existe el jugador ${insertEvent.playerId}`);
+    }
+
     const id = this.eventId++;
 
     // Si hay puntos, primero actualizamos las estadísticas del jugador
@@ -74,10 +78,14 @@ export class MemStorage implements IStorage {
       await this.updatePlayerStats(insertEvent.playerId, insertEvent.points);
     }
 
+    // Si hay rebotes, actualizamos las estadísticas
+    if (insertEvent.points === undefined && insertEvent.eventType.toLowerCase().includes('rebote')) {
+      await this.updatePlayerStats(insertEvent.playerId, undefined, 1);
+    }
+
     const event: GameEvent = {
       id,
       timestamp: new Date(),
-      points: insertEvent.points || null,
       ...insertEvent,
     };
     this.events.set(id, event);
