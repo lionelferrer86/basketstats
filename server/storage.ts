@@ -71,9 +71,16 @@ export class MemStorage implements IStorage {
     const event: GameEvent = {
       id,
       timestamp: new Date(),
+      points: insertEvent.points || null,
       ...insertEvent,
     };
     this.events.set(id, event);
+
+    // Actualizar las estadísticas del jugador cuando se registra un evento
+    if (insertEvent.points) {
+      await this.updatePlayerStats(insertEvent.playerId, insertEvent.points);
+    }
+
     return event;
   }
 }

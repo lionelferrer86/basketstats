@@ -58,27 +58,54 @@ export function VoiceControl() {
     }
   });
 
+  const processVoiceCommand = (command: string) => {
+    console.log("Comando de voz:", command);
+    command = command.toLowerCase().trim();
+
+    // Convertir números en texto a dígitos
+    const numberMap: { [key: string]: string } = {
+      'uno': '1', 'dos': '2', 'tres': '3',
+      'one': '1', 'two': '2', 'three': '3'
+    };
+
+    // Reemplazar números en texto por dígitos
+    Object.entries(numberMap).forEach(([text, digit]) => {
+      command = command.replace(new RegExp(text, 'g'), digit);
+    });
+
+    // Intentar diferentes patrones de comando
+    const patterns = [
+      /jugador\s*(\d+)\s*anota\s*(2|3)\s*puntos/,
+      /jugador\s*(\d+)\s*hace\s*(2|3)\s*puntos/,
+      /jugador\s*(\d+)\s*(2|3)\s*puntos/
+    ];
+
+    for (const pattern of patterns) {
+      const match = command.match(pattern);
+      if (match) {
+        const [_, playerId, points] = match;
+        addEvent.mutate({
+          playerId: parseInt(playerId),
+          eventType: `Anotó ${points} puntos`,
+          points: parseInt(points)
+        });
+        return;
+      }
+    }
+  };
+
   useEffect(() => {
     if (typeof window !== "undefined" && "webkitSpeechRecognition" in window) {
       const recognition = new window.webkitSpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = 'es-ES';  // Configurar el reconocimiento para español
+      recognition.lang = 'es-ES';
 
       recognition.onresult = (event) => {
-        const command = event.results[event.results.length - 1][0].transcript.toLowerCase();
-        console.log("Comando de voz:", command);
-
-        if (command.includes("anota")) {
-          const match = command.match(/jugador (\d+) anota (2|3) puntos/);
-          if (match) {
-            const [_, playerId, points] = match;
-            addEvent.mutate({
-              playerId: parseInt(playerId),
-              eventType: `Anotó ${points} puntos`,
-              points: parseInt(points)
-            });
-          }
+        const lastResult = event.results[event.results.length - 1];
+        if (lastResult.isFinal) {
+          const command = lastResult[0].transcript;
+          processVoiceCommand(command);
         }
       };
 
