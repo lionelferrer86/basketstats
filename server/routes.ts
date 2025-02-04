@@ -77,8 +77,15 @@ export function registerRoutes(app: Express): Server {
       res.status(400).json({ message: "Invalid player data" });
       return;
     }
-    const player = await storage.addPlayer(result.data);
-    res.json(player);
+
+    try {
+      const player = await storage.addPlayer(result.data);
+      res.json(player);
+    } catch (error: any) {
+      res.status(500).json({ 
+        message: error.message || "Error al añadir jugador" 
+      });
+    }
   });
 
   app.post("/api/players/:id/stats", async (req, res) => {

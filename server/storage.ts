@@ -48,6 +48,12 @@ export class MemStorage implements IStorage {
     };
 
     const key = this.getPlayerKey(player.number, player.team);
+
+    // Verificar si ya existe un jugador con ese número en ese equipo
+    if (this.players.has(key)) {
+      throw new Error(`Ya existe un jugador con el número ${player.number} en el equipo ${player.team}`);
+    }
+
     this.players.set(key, player);
     return player;
   }

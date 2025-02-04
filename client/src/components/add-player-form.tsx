@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
@@ -67,7 +74,7 @@ export function AddPlayerForm() {
             className="w-full"
           />
         </div>
-        
+
         <div>
           <label className="block text-sm font-medium mb-1">
             Número
@@ -82,19 +89,20 @@ export function AddPlayerForm() {
             className="w-full"
           />
         </div>
-        
+
         <div>
           <label className="block text-sm font-medium mb-1">
             Equipo
           </label>
-          <select
-            value={team}
-            onChange={(e) => setTeam(e.target.value)}
-            className="w-full p-2 border rounded"
-          >
-            <option value="home">Local</option>
-            <option value="away">Visitante</option>
-          </select>
+          <Select value={team} onValueChange={setTeam}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Selecciona el equipo" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="home">Local</SelectItem>
+              <SelectItem value="away">Visitante</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <button
