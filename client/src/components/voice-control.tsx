@@ -5,13 +5,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 
-interface VoiceCommandResult {
-  playerId: number;
-  eventType: string;
-  points?: number;
-  rebounds?: number;
-}
-
 export function VoiceControl() {
   const [isListening, setIsListening] = useState(false);
   const [recognition, setRecognition] = useState<any>(null);
@@ -40,69 +33,35 @@ export function VoiceControl() {
     }
   });
 
-  const processVoiceCommand = (command: string): VoiceCommandResult | null => {
-    console.log("Comando de voz recibido:", command);
-    command = command.toLowerCase().trim();
-
-    // Convertir números en texto a dígitos
-    const numberMap: { [key: string]: string } = {
-      'uno': '1', 'dos': '2', 'tres': '3',
-      'un': '1', 'una': '1',
-      'one': '1', 'two': '2', 'three': '3'
-    };
-
-    // Reemplazar números en texto por dígitos
-    Object.entries(numberMap).forEach(([text, digit]) => {
-      command = command.replace(new RegExp(text, 'g'), digit);
-    });
-
-    console.log("Comando procesado:", command);
-
-    // Patrones para puntos
-    const pointsPatterns = [
-      /jugador\s*(\d+)\s*anota\s*(2|3)\s*puntos/,
-      /jugador\s*(\d+)\s*hace\s*(2|3)\s*puntos/,
-      /jugador\s*(\d+)\s*(2|3)\s*puntos/
-    ];
-
-    // Patrones para rebotes
-    const reboundPatterns = [
-      /jugador\s*(\d+)\s*rebote/,
-      /rebote\s*(?:para|del)\s*(?:el)?\s*jugador\s*(\d+)/,
-      /jugador\s*(\d+)\s*captura\s*(?:el)?\s*rebote/
-    ];
-
-    // Verificar patrones de puntos
-    for (const pattern of pointsPatterns) {
-      const match = command.match(pattern);
-      if (match) {
-        console.log("Coincidencia encontrada para puntos:", match);
-        const [_, playerId, points] = match;
-        return {
-          playerId: parseInt(playerId),
-          eventType: `Anotación de ${points} puntos`,
-          points: parseInt(points)
-        };
+  const interpretCommand = useMutation({
+    mutationFn: async (command: string) => {
+      const res = await fetch("/api/interpret-command", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ command }),
+      });
+      if (!res.ok) throw new Error("Failed to interpret command");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data) {
+        addEvent.mutate(data);
+      } else {
+        toast({
+          title: "Comando no reconocido",
+          description: "Intenta describir la acción del jugador de otra manera",
+          variant: "destructive"
+        });
       }
+    },
+    onError: () => {
+      toast({
+        title: "Error al interpretar el comando",
+        description: "Hubo un problema al procesar el comando de voz",
+        variant: "destructive"
+      });
     }
-
-    // Verificar patrones de rebotes
-    for (const pattern of reboundPatterns) {
-      const match = command.match(pattern);
-      if (match) {
-        console.log("Coincidencia encontrada para rebote:", match);
-        const [_, playerId] = match;
-        return {
-          playerId: parseInt(playerId),
-          eventType: "Capturó un rebote",
-          rebounds: 1
-        };
-      }
-    }
-
-    console.log("No se encontró coincidencia para el comando");
-    return null;
-  };
+  });
 
   useEffect(() => {
     if (typeof window !== "undefined" && "webkitSpeechRecognition" in window) {
@@ -111,22 +70,12 @@ export function VoiceControl() {
       recognition.interimResults = true;
       recognition.lang = 'es-ES';
 
-      recognition.onresult = (event: any) => {
+      recognition.onresult = async (event: any) => {
         const lastResult = Array.from(event.results).pop();
         if (lastResult && lastResult.isFinal) {
           const command = lastResult[0].transcript;
-          console.log("Procesando comando:", command);
-          const result = processVoiceCommand(command);
-          if (result) {
-            console.log("Enviando evento:", result);
-            addEvent.mutate(result);
-          } else {
-            toast({
-              title: "Comando no reconocido",
-              description: "Intenta diciendo: 'jugador 1 anota 2 puntos' o 'rebote para el jugador 1'",
-              variant: "destructive"
-            });
-          }
+          console.log("Comando recibido:", command);
+          interpretCommand.mutate(command);
         }
       };
 
@@ -150,7 +99,7 @@ export function VoiceControl() {
       recognition.start();
       toast({ 
         title: "Control de voz activado",
-        description: "Prueba diciendo:\n- 'jugador 1 anota 2 puntos'\n- 'rebote para el jugador 1'"
+        description: "Puedes describir las acciones del juego naturalmente.\nPor ejemplo:\n- 'El número 5 hizo una canasta de dos'\n- 'Smith atrapó el rebote'"
       });
     }
     setIsListening(!isListening);
@@ -172,7 +121,7 @@ export function VoiceControl() {
 
       <div className="mt-4 text-sm text-gray-500">
         {isListening 
-          ? "Escuchando comandos... Di por ejemplo:\n- 'jugador 1 anota 2 puntos'\n- 'rebote para el jugador 1'"
+          ? "Escuchando... Describe las acciones del juego naturalmente"
           : "Haz clic en el micrófono para activar el control de voz"
         }
       </div>
