@@ -41,7 +41,7 @@ export function VoiceControl() {
   });
 
   const processVoiceCommand = (command: string): VoiceCommandResult | null => {
-    console.log("Comando de voz:", command);
+    console.log("Comando de voz recibido:", command);
     command = command.toLowerCase().trim();
 
     // Convertir números en texto a dígitos
@@ -55,6 +55,8 @@ export function VoiceControl() {
     Object.entries(numberMap).forEach(([text, digit]) => {
       command = command.replace(new RegExp(text, 'g'), digit);
     });
+
+    console.log("Comando procesado:", command);
 
     // Patrones para puntos
     const pointsPatterns = [
@@ -74,10 +76,11 @@ export function VoiceControl() {
     for (const pattern of pointsPatterns) {
       const match = command.match(pattern);
       if (match) {
+        console.log("Coincidencia encontrada para puntos:", match);
         const [_, playerId, points] = match;
         return {
           playerId: parseInt(playerId),
-          eventType: `Anotó ${points} puntos`,
+          eventType: `Anotación de ${points} puntos`,
           points: parseInt(points)
         };
       }
@@ -87,6 +90,7 @@ export function VoiceControl() {
     for (const pattern of reboundPatterns) {
       const match = command.match(pattern);
       if (match) {
+        console.log("Coincidencia encontrada para rebote:", match);
         const [_, playerId] = match;
         return {
           playerId: parseInt(playerId),
@@ -96,6 +100,7 @@ export function VoiceControl() {
       }
     }
 
+    console.log("No se encontró coincidencia para el comando");
     return null;
   };
 
@@ -110,9 +115,17 @@ export function VoiceControl() {
         const lastResult = Array.from(event.results).pop();
         if (lastResult && lastResult.isFinal) {
           const command = lastResult[0].transcript;
+          console.log("Procesando comando:", command);
           const result = processVoiceCommand(command);
           if (result) {
+            console.log("Enviando evento:", result);
             addEvent.mutate(result);
+          } else {
+            toast({
+              title: "Comando no reconocido",
+              description: "Intenta diciendo: 'jugador 1 anota 2 puntos' o 'rebote para el jugador 1'",
+              variant: "destructive"
+            });
           }
         }
       };
