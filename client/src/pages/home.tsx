@@ -10,7 +10,8 @@ import type { Player } from "@shared/schema";
 export default function Home() {
   const [selectedTeam, setSelectedTeam] = useState<"home" | "away">("home");
   const { data: players = [] } = useQuery<Player[]>({ 
-    queryKey: ["/api/players"]
+    queryKey: ["/api/players"],
+    refetchInterval: 1000 // Add polling every second
   });
 
   const teamPlayers = players.filter(p => p.team === selectedTeam);
