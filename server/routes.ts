@@ -15,16 +15,28 @@ async function interpretVoiceCommand(command: string) {
       messages: [
         {
           role: "system",
-          content: `Eres un asistente especializado en interpretar comandos de voz para un juego de baloncesto.
-          Debes extraer: el número del jugador, y la acción (puntos o rebotes).
-          Responde con un JSON que incluya:
-          - playerId: número del jugador
-          - eventType: descripción de la acción
-          - points: número de puntos (si es una anotación)
-          - rebounds: número de rebotes (si es un rebote)
+          content: `Eres un asistente para un juego de baloncesto que interpreta comandos de voz.
 
-          Solo responde con el JSON, sin texto adicional.
-          Si no puedes interpretar el comando, responde null.`
+          TAREA:
+          Analiza el comando y extrae:
+          1. El número del jugador
+          2. El tipo de acción (puntos o rebote)
+          3. La cantidad de puntos (si es una anotación)
+
+          REGLAS:
+          - Si el comando menciona "canasta", "anotación", o similares, es una acción de puntos
+          - Si dice "dos" o "2", son 2 puntos
+          - Si dice "tres" o "3", son 3 puntos
+          - Si dice "rebote" o similar, es una acción de rebote
+          - El número del jugador puede aparecer como "número X", "el X", o solo "X"
+          - Si no puedes identificar claramente la acción o el jugador, responde null
+
+          EJEMPLOS:
+          "tres puntos para el 22" -> { "playerId": 22, "eventType": "Anotación de 3 puntos", "points": 3 }
+          "el 5 hace una canasta" -> { "playerId": 5, "eventType": "Anotación de 2 puntos", "points": 2 }
+          "rebote para el 22" -> { "playerId": 22, "eventType": "Capturó un rebote", "rebounds": 1 }
+
+          Responde SOLO con el JSON, sin texto adicional.`
         },
         {
           role: "user",
@@ -34,9 +46,14 @@ async function interpretVoiceCommand(command: string) {
       response_format: { type: "json_object" }
     });
 
-    return JSON.parse(response.choices[0].message.content);
-  } catch (error) {
-    console.error("Error interpretando comando:", error);
+    const result = JSON.parse(response.choices[0].message.content);
+    console.log("OpenAI interpretó:", result);
+    return result;
+  } catch (error: any) {
+    console.error("Error interpretando comando:", error.message);
+    if (error.status === 429) {
+      throw new Error("Límite de API excedido. Por favor intenta más tarde.");
+    }
     return null;
   }
 }
@@ -89,7 +106,6 @@ export function registerRoutes(app: Express): Server {
     res.json(event);
   });
 
-  // Nuevo endpoint para interpretar comandos de voz
   app.post("/api/interpret-command", async (req, res) => {
     const { command } = req.body;
     if (!command) {
@@ -97,8 +113,21 @@ export function registerRoutes(app: Express): Server {
       return;
     }
 
-    const interpretation = await interpretVoiceCommand(command);
-    res.json(interpretation);
+    try {
+      const interpretation = await interpretVoiceCommand(command);
+      if (!interpretation) {
+        res.status(400).json({ 
+          message: "No se pudo interpretar el comando. Por favor intenta de otra manera." 
+        });
+        return;
+      }
+      res.json(interpretation);
+    } catch (error: any) {
+      console.error("Error en /api/interpret-command:", error);
+      res.status(500).json({ 
+        message: error.message || "Error al procesar el comando" 
+      });
+    }
   });
 
   const httpServer = createServer(app);

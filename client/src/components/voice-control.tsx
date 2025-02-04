@@ -17,7 +17,10 @@ export function VoiceControl() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(event),
       });
-      if (!res.ok) throw new Error("Failed to add event");
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Error al registrar evento");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -40,24 +43,21 @@ export function VoiceControl() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ command }),
       });
-      if (!res.ok) throw new Error("Failed to interpret command");
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
       return res.json();
     },
     onSuccess: (data) => {
       if (data) {
         addEvent.mutate(data);
-      } else {
-        toast({
-          title: "Comando no reconocido",
-          description: "Intenta describir la acción del jugador de otra manera",
-          variant: "destructive"
-        });
       }
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Error al interpretar el comando",
-        description: "Hubo un problema al procesar el comando de voz",
+        description: error.message,
         variant: "destructive"
       });
     }
@@ -65,7 +65,7 @@ export function VoiceControl() {
 
   useEffect(() => {
     if (typeof window !== "undefined" && "webkitSpeechRecognition" in window) {
-      const recognition = new window.webkitSpeechRecognition();
+      const recognition = new (window as any).webkitSpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.lang = 'es-ES';
@@ -77,6 +77,16 @@ export function VoiceControl() {
           console.log("Comando recibido:", command);
           interpretCommand.mutate(command);
         }
+      };
+
+      recognition.onerror = (event: any) => {
+        console.error("Error en reconocimiento:", event);
+        toast({
+          title: "Error en el reconocimiento de voz",
+          description: "Hubo un problema al capturar el audio",
+          variant: "destructive"
+        });
+        setIsListening(false);
       };
 
       setRecognition(recognition);
@@ -99,7 +109,7 @@ export function VoiceControl() {
       recognition.start();
       toast({ 
         title: "Control de voz activado",
-        description: "Puedes describir las acciones del juego naturalmente.\nPor ejemplo:\n- 'El número 5 hizo una canasta de dos'\n- 'Smith atrapó el rebote'"
+        description: "Puedes decir:\n- '3 puntos para el 22'\n- 'el 5 hace una canasta'\n- 'rebote para el 22'"
       });
     }
     setIsListening(!isListening);
@@ -121,7 +131,7 @@ export function VoiceControl() {
 
       <div className="mt-4 text-sm text-gray-500">
         {isListening 
-          ? "Escuchando... Describe las acciones del juego naturalmente"
+          ? "Escuchando... Di por ejemplo:\n'3 puntos para el 22' o 'rebote para el 5'"
           : "Haz clic en el micrófono para activar el control de voz"
         }
       </div>
