@@ -141,20 +141,22 @@ export function VoiceControl() {
   };
 
   return (
-    <Card className="p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">Control de Voz</h2>
-        <button
-          onClick={toggleListening}
-          className={`p-2 rounded-full ${
-            isListening ? "bg-[#C9082A]" : "bg-[#17408B]"
-          } text-white hover:opacity-90 transition-opacity`}
-        >
-          {isListening ? <Mic className="h-6 w-6" /> : <MicOff className="h-6 w-6" />}
-        </button>
+    <Card className="h-full">
+      <div className="p-4 border-b">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold">Control de Voz</h2>
+          <button
+            onClick={toggleListening}
+            className={`p-2 rounded-full ${
+              isListening ? "bg-[#C9082A]" : "bg-[#17408B]"
+            } text-white hover:opacity-90 transition-opacity`}
+          >
+            {isListening ? <Mic className="h-6 w-6" /> : <MicOff className="h-6 w-6" />}
+          </button>
+        </div>
       </div>
 
-      <div className="mt-4 text-sm text-gray-500">
+      <div className="p-4 text-sm text-gray-500">
         {isListening 
           ? `Escuchando... Di por ejemplo:\n'3 puntos para el 22 de ${teamNames.home}' o 'rebote para el 22 de ${teamNames.away}'`
           : "Haz clic en el micrófono para activar el control de voz"
