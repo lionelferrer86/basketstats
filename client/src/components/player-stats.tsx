@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BarChart2 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Dialog,
   DialogContent,
@@ -161,81 +162,104 @@ export function PlayerStats({ players }: PlayerStatsProps) {
       {sortedPlayers.map(player => {
         const hasFouledOut = player.fouls >= MAX_FOULS;
         return (
-          <Card 
-            key={player.id} 
-            className={`p-2 hover:shadow-lg transition-shadow ${
-              hasFouledOut ? 'bg-red-50' : ''
-            }`}
+          <motion.div
+            key={player.id}
+            layout
+            initial={false}
+            animate={hasFouledOut ? {
+              scale: [1, 1.02, 0.98, 1],
+              rotate: [0, 1, -1, 0],
+              transition: {
+                duration: 0.5,
+                ease: "easeInOut",
+              }
+            } : {}}
           >
-            <div className="space-y-2">
-              {/* Header con número, nombre y botón de estadísticas */}
-              <div className="flex justify-between items-center">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold">#{player.number}</span>
-                  <span className={hasFouledOut ? 'text-red-600' : ''}>
-                    {player.name}
-                    {hasFouledOut && ' (Fuera por faltas)'}
-                  </span>
+            <Card 
+              className={`p-2 hover:shadow-lg transition-all ${
+                hasFouledOut ? 'bg-red-50 border-red-200' : ''
+              }`}
+            >
+              <div className="space-y-2">
+                {/* Header con número, nombre y botón de estadísticas */}
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold">#{player.number}</span>
+                    <motion.span 
+                      className={hasFouledOut ? 'text-red-600' : ''}
+                      animate={hasFouledOut ? {
+                        opacity: [1, 0.5, 1],
+                        transition: {
+                          duration: 1,
+                          repeat: Infinity,
+                          repeatType: "reverse"
+                        }
+                      } : {}}
+                    >
+                      {player.name}
+                      {hasFouledOut && ' (Fuera por faltas)'}
+                    </motion.span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedPlayer(player)}
+                    className="hover:bg-gray-100 h-7 w-7 p-0"
+                  >
+                    <BarChart2 className="h-4 w-4" />
+                  </Button>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSelectedPlayer(player)}
-                  className="hover:bg-gray-100 h-7 w-7 p-0"
-                >
-                  <BarChart2 className="h-4 w-4" />
-                </Button>
-              </div>
 
-              {/* Botones de acciones */}
-              <div className="flex gap-1">
-                <Button
-                  size="sm"
-                  onClick={() => handleAction(player, { points: 3 })}
-                  className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
-                  disabled={hasFouledOut}
-                >
-                  +3
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => handleAction(player, { points: 2 })}
-                  className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
-                  disabled={hasFouledOut}
-                >
-                  +2
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => handleAction(player, { rebounds: 1 })}
-                  className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
-                  disabled={hasFouledOut}
-                >
-                  REB
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => handleAction(player, { assists: 1 })}
-                  className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
-                  disabled={hasFouledOut}
-                >
-                  AST
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => handleAction(player, { eventType: "falta" })}
-                  className={`${
-                    hasFouledOut 
-                      ? 'bg-red-600'
-                      : 'bg-[#FF6B6B] hover:bg-opacity-90'
-                  } h-7 px-2 flex-1`}
-                  disabled={hasFouledOut}
-                >
-                  FALTA ({player.fouls})
-                </Button>
+                {/* Botones de acciones */}
+                <div className="flex gap-1">
+                  <Button
+                    size="sm"
+                    onClick={() => handleAction(player, { points: 3 })}
+                    className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
+                    disabled={hasFouledOut}
+                  >
+                    +3
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => handleAction(player, { points: 2 })}
+                    className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
+                    disabled={hasFouledOut}
+                  >
+                    +2
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => handleAction(player, { rebounds: 1 })}
+                    className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
+                    disabled={hasFouledOut}
+                  >
+                    REB
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => handleAction(player, { assists: 1 })}
+                    className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
+                    disabled={hasFouledOut}
+                  >
+                    AST
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => handleAction(player, { eventType: "falta" })}
+                    className={`${
+                      hasFouledOut 
+                        ? 'bg-red-600'
+                        : 'bg-[#FF6B6B] hover:bg-opacity-90'
+                    } h-7 px-2 flex-1`}
+                    disabled={hasFouledOut}
+                  >
+                    FALTA ({player.fouls})
+                  </Button>
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+          </motion.div>
         );
       })}
 
