@@ -91,15 +91,21 @@ export function registerRoutes(app: Express): Server {
   });
 
   app.post("/api/players/:id/stats", async (req, res) => {
-    const { points, rebounds, assists } = req.body;
+    const { action } = req.body;
     const playerId = parseInt(req.params.id);
+    const { points, rebounds, assists } = action;
 
     try {
+      const isTwoPointer = points === 2;
+      const isThreePointer = points === 3;
+
       const player = await storage.updatePlayerStats(
         playerId,
         points,
         rebounds,
-        assists
+        assists,
+        isTwoPointer,
+        isThreePointer
       );
       res.json(player);
     } catch (error) {

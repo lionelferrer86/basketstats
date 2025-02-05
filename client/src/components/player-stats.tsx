@@ -1,17 +1,18 @@
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { useToast } from "@/hooks/use-toast";
-import { useMutation } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
-import type { Player } from "@shared/schema";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { BarChart2 } from "lucide-react";
-import { useState } from "react";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import type { Player } from "@shared/schema";
 
 interface PlayerStatsProps {
   players: Player[];
@@ -67,26 +68,21 @@ export function PlayerStats({ players }: PlayerStatsProps) {
   const updateStats = useMutation({
     mutationFn: async ({
       playerId,
-      points = 0,
-      rebounds = 0,
-      assists = 0
+      action
     }: {
       playerId: number;
-      points?: number;
-      rebounds?: number;
-      assists?: number;
+      action: { points?: number; rebounds?: number; assists?: number };
     }) => {
       const res = await fetch(`/api/players/${playerId}/stats`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ points, rebounds, assists }),
+        body: JSON.stringify(action),
       });
       if (!res.ok) throw new Error("Failed to update stats");
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/players"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
     },
     onError: () => {
       toast({
@@ -96,11 +92,58 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     },
   });
 
+  const addEvent = useMutation({
+    mutationFn: async (event: { playerId: number; team: string; eventType: string; points?: number }) => {
+      const res = await fetch("/api/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(event),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Error al registrar evento");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al registrar evento",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
+
   const handleAction = async (
     player: Player,
     action: { points?: number; rebounds?: number; assists?: number }
   ) => {
-    await updateStats.mutateAsync({ playerId: player.id, ...action });
+    await updateStats.mutateAsync({ playerId: player.id, action });
+
+    // Registrar el evento correspondiente
+    if (action.points) {
+      addEvent.mutate({
+        playerId: player.number,
+        team: player.team,
+        eventType: `Anotación de ${action.points} puntos`,
+        points: action.points
+      });
+    } else if (action.rebounds) {
+      addEvent.mutate({
+        playerId: player.number,
+        team: player.team,
+        eventType: "Capturó un rebote"
+      });
+    } else if (action.assists) {
+      addEvent.mutate({
+        playerId: player.number,
+        team: player.team,
+        eventType: "Dio una asistencia"
+      });
+    }
   };
 
   return (
