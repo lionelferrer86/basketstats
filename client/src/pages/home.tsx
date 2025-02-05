@@ -4,7 +4,6 @@ import { Scoreboard } from "@/components/scoreboard";
 import { PlayerStats } from "@/components/player-stats";
 import { EventList } from "@/components/event-list";
 import { VoiceControl } from "@/components/voice-control";
-import { AddPlayerForm } from "@/components/add-player-form";
 import { TeamSettings } from "@/components/team-settings";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { useQuery } from "@tanstack/react-query";
@@ -45,14 +44,12 @@ export default function Home() {
           <div className="space-y-6">
             <h2 className="text-2xl font-bold text-[#C9082A]">{teamNames.home}</h2>
             <PlayerStats players={homePlayers} />
-            <AddPlayerForm currentTeam="home" />
           </div>
 
           {/* Away Team Column */}
           <div className="space-y-6">
             <h2 className="text-2xl font-bold text-[#17408B]">{teamNames.away}</h2>
             <PlayerStats players={awayPlayers} />
-            <AddPlayerForm currentTeam="away" />
           </div>
         </div>
 
