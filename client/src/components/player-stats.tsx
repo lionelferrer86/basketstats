@@ -74,6 +74,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/players"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
     },
     onError: () => {
       toast({ 
@@ -83,60 +84,11 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     },
   });
 
-  const addEvent = useMutation({
-    mutationFn: async (event: { playerId: number; team: string; eventType: string; points?: number }) => {
-      const res = await fetch("/api/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(event),
-      });
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message || "Error al registrar evento");
-      }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
-      toast({ title: "Evento registrado correctamente" });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error al registrar evento",
-        description: error.message,
-        variant: "destructive"
-      });
-    }
-  });
-
   const handleAction = async (
     player: Player, 
     action: { points?: number; rebounds?: number; assists?: number }
   ) => {
-    // Primero actualizamos las estadísticas
     await updateStats.mutateAsync({ playerId: player.id, ...action });
-
-    // Luego registramos el evento correspondiente
-    if (action.points) {
-      addEvent.mutate({ 
-        playerId: player.number,
-        team: player.team,
-        eventType: `Anotación de ${action.points} puntos`,
-        points: action.points
-      });
-    } else if (action.rebounds) {
-      addEvent.mutate({ 
-        playerId: player.number,
-        team: player.team,
-        eventType: "Capturó un rebote"
-      });
-    } else if (action.assists) {
-      addEvent.mutate({ 
-        playerId: player.number,
-        team: player.team,
-        eventType: "Dio una asistencia"
-      });
-    }
   };
 
   return (
