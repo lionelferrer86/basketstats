@@ -161,6 +161,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     <div className="space-y-2">
       {sortedPlayers.map(player => {
         const hasFouledOut = player.fouls >= MAX_FOULS;
+        const isWarning = player.fouls === MAX_FOULS - 1;
         return (
           <motion.div
             key={player.id}
@@ -177,7 +178,8 @@ export function PlayerStats({ players }: PlayerStatsProps) {
           >
             <Card 
               className={`p-2 hover:shadow-lg transition-all ${
-                hasFouledOut ? 'bg-red-50 border-red-200' : ''
+                hasFouledOut ? 'bg-red-50 border-red-200' : 
+                isWarning ? 'bg-yellow-50 border-yellow-200' : ''
               }`}
             >
               <div className="space-y-2">
@@ -186,8 +188,11 @@ export function PlayerStats({ players }: PlayerStatsProps) {
                   <div className="flex items-center gap-2">
                     <span className="font-bold">#{player.number}</span>
                     <motion.span 
-                      className={hasFouledOut ? 'text-red-600' : ''}
-                      animate={hasFouledOut ? {
+                      className={
+                        hasFouledOut ? 'text-red-600' : 
+                        isWarning ? 'text-yellow-600' : ''
+                      }
+                      animate={hasFouledOut || isWarning ? {
                         opacity: [1, 0.5, 1],
                         transition: {
                           duration: 1,
@@ -198,6 +203,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
                     >
                       {player.name}
                       {hasFouledOut && ' (Fuera por faltas)'}
+                      {isWarning && ' (¡Última falta!)'}
                     </motion.span>
                   </div>
                   <Button
@@ -250,6 +256,8 @@ export function PlayerStats({ players }: PlayerStatsProps) {
                     className={`${
                       hasFouledOut 
                         ? 'bg-red-600'
+                        : isWarning
+                        ? 'bg-yellow-500 hover:bg-opacity-90'
                         : 'bg-[#FF6B6B] hover:bg-opacity-90'
                     } h-7 px-2 flex-1`}
                     disabled={hasFouledOut}

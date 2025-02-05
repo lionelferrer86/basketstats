@@ -18,6 +18,16 @@ export function EventList() {
       .replace(/^Visitante:/, `${teamNames.away}:`);
   };
 
+  const getEventStyle = (event: GameEvent) => {
+    const faltaMatch = event.eventType.match(/cometió una falta \((\d+)/);
+    if (faltaMatch) {
+      const numFaltas = parseInt(faltaMatch[1]);
+      if (numFaltas === 5) return 'bg-red-50 text-red-700';
+      if (numFaltas === 4) return 'bg-yellow-50 text-yellow-700';
+    }
+    return 'bg-gray-50';
+  };
+
   const sortedEvents = [...events].sort((a, b) => 
     new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
   );
@@ -37,10 +47,10 @@ export function EventList() {
               exit={{ opacity: 0, x: 20 }}
               transition={{ type: "spring", stiffness: 500, damping: 30 }}
               layout
-              className="p-2 bg-gray-50 rounded flex justify-between items-start text-sm"
+              className={`p-2 rounded flex justify-between items-start text-sm ${getEventStyle(event)}`}
             >
               <div className="flex-1 pr-2">
-                <span className="text-gray-900">{formatEventMessage(event.eventType)}</span>
+                <span>{formatEventMessage(event.eventType)}</span>
               </div>
               <div className="text-xs text-gray-500 whitespace-nowrap">
                 {format(new Date(event.timestamp), "HH:mm:ss", { locale: es })}
