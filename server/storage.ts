@@ -128,8 +128,9 @@ export class MemStorage implements IStorage {
       eventType += 'dio una asistencia';
       await this.updatePlayerStats(player.id, undefined, undefined, 1);
     } else if (insertEvent.eventType.toLowerCase().includes('falta')) {
-      eventType += 'cometió una falta';
-      await this.updatePlayerStats(player.id, undefined, undefined, undefined, false, false, 1);
+      const updatedPlayer = await this.updatePlayerStats(player.id, undefined, undefined, undefined, false, false, 1);
+      const numFaltas = updatedPlayer.fouls;
+      eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
     } else {
       eventType += insertEvent.eventType;
     }
