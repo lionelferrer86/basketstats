@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import type { GameEvent } from "@shared/schema";
 
 export function EventList() {
@@ -10,19 +11,26 @@ export function EventList() {
 
   return (
     <Card className="p-4">
-      <h2 className="text-xl font-bold mb-4">Game Events</h2>
+      <h2 className="text-xl font-bold mb-4">Eventos del Juego</h2>
       <div className="space-y-2 max-h-[400px] overflow-y-auto">
         {events.map(event => (
           <div 
             key={event.id} 
-            className="p-2 bg-gray-50 rounded flex justify-between"
+            className="p-3 bg-gray-50 rounded flex justify-between items-center"
           >
-            <div>{event.eventType}</div>
-            <div className="text-sm text-gray-500">
-              {format(new Date(event.timestamp), "HH:mm:ss")}
+            <div className="flex-1">
+              <span className="text-gray-900">{event.eventType}</span>
+            </div>
+            <div className="text-sm text-gray-500 ml-2">
+              {format(new Date(event.timestamp), "HH:mm:ss", { locale: es })}
             </div>
           </div>
         ))}
+        {events.length === 0 && (
+          <div className="text-center text-gray-500 py-4">
+            No hay eventos registrados
+          </div>
+        )}
       </div>
     </Card>
   );

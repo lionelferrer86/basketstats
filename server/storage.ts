@@ -95,25 +95,26 @@ export class MemStorage implements IStorage {
 
     const id = this.eventId++;
 
-    // Si hay puntos, actualizamos las estadísticas del jugador
+    // Crear una descripción más detallada del evento
+    let eventDescription = '';
     if (insertEvent.points) {
+      eventDescription = `${player.name} anotó ${insertEvent.points} puntos`;
       await this.updatePlayerStats(player.id, insertEvent.points);
-    }
-
-    // Si hay rebotes, actualizamos las estadísticas
-    if (insertEvent.points === undefined && insertEvent.eventType.toLowerCase().includes('rebote')) {
+    } else if (insertEvent.eventType.toLowerCase().includes('rebote')) {
+      eventDescription = `${player.name} capturó un rebote`;
       await this.updatePlayerStats(player.id, undefined, 1);
-    }
-
-    // Si hay asistencias, actualizamos las estadísticas
-    if (insertEvent.points === undefined && insertEvent.eventType.toLowerCase().includes('asistencia')) {
+    } else if (insertEvent.eventType.toLowerCase().includes('asistencia')) {
+      eventDescription = `${player.name} dio una asistencia`;
       await this.updatePlayerStats(player.id, undefined, undefined, 1);
     }
 
     const event: GameEvent = {
       id,
+      playerId: player.id,
+      team: player.team,
+      eventType: eventDescription,
+      points: insertEvent.points,
       timestamp: new Date(),
-      ...insertEvent,
     };
     this.events.set(id, event);
     return event;
