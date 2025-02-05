@@ -22,36 +22,53 @@ export default function Home() {
   const homePlayers = players.filter(p => p.team === "home");
   const awayPlayers = players.filter(p => p.team === "away");
 
+  const hasPlayers = homePlayers.length > 0 || awayPlayers.length > 0;
+
   return (
     <div className="min-h-screen bg-[#F4F4F4] text-[#333333]">
       <div className="container mx-auto px-4 py-8">
         {/* Scoreboard Section */}
         <div className="flex justify-center items-center mb-8 relative">
           <Scoreboard players={players} />
-          <Button 
-            onClick={() => setShowTeamSettings(true)}
-            className="flex items-center gap-2 absolute right-0"
-            variant="outline"
-          >
-            <Settings className="h-4 w-4" />
-            Configurar Equipos
-          </Button>
+          {hasPlayers && (
+            <Button 
+              onClick={() => setShowTeamSettings(true)}
+              className="flex items-center gap-2 absolute right-0"
+              variant="outline"
+            >
+              <Settings className="h-4 w-4" />
+              Configurar Equipos
+            </Button>
+          )}
         </div>
 
         {/* Teams Section - Two Columns */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-          {/* Home Team Column */}
-          <div className="space-y-6">
-            <h2 className="text-2xl font-bold text-[#C9082A]">{teamNames.home}</h2>
-            <PlayerStats players={homePlayers} />
-          </div>
+        {hasPlayers ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            {/* Home Team Column */}
+            <div className="space-y-6">
+              <h2 className="text-2xl font-bold text-[#C9082A]">{teamNames.home}</h2>
+              <PlayerStats players={homePlayers} />
+            </div>
 
-          {/* Away Team Column */}
-          <div className="space-y-6">
-            <h2 className="text-2xl font-bold text-[#17408B]">{teamNames.away}</h2>
-            <PlayerStats players={awayPlayers} />
+            {/* Away Team Column */}
+            <div className="space-y-6">
+              <h2 className="text-2xl font-bold text-[#17408B]">{teamNames.away}</h2>
+              <PlayerStats players={awayPlayers} />
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex justify-center mb-8">
+            <Button 
+              onClick={() => setShowTeamSettings(true)}
+              className="flex items-center gap-2 text-lg py-6 px-8"
+              size="lg"
+            >
+              <Settings className="h-6 w-6" />
+              Configurar Equipos
+            </Button>
+          </div>
+        )}
 
         {/* Controls and Events Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
