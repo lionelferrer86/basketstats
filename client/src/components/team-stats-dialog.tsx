@@ -31,8 +31,9 @@ function TeamTable({ players }: { players: Player[] }) {
       threePointShots: acc.threePointShots + player.threePointShots,
       rebounds: acc.rebounds + player.rebounds,
       assists: acc.assists + player.assists,
+      fouls: acc.fouls + player.fouls,
     }),
-    { points: 0, twoPointShots: 0, threePointShots: 0, rebounds: 0, assists: 0 }
+    { points: 0, twoPointShots: 0, threePointShots: 0, rebounds: 0, assists: 0, fouls: 0 }
   );
 
   return (
@@ -45,6 +46,7 @@ function TeamTable({ players }: { players: Player[] }) {
           <TableHead className="text-right">Tiros 3P</TableHead>
           <TableHead className="text-right">Rebotes</TableHead>
           <TableHead className="text-right">Asistencias</TableHead>
+          <TableHead className="text-right">Faltas</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -58,6 +60,7 @@ function TeamTable({ players }: { players: Player[] }) {
             <TableCell className="text-right">{player.threePointShots}</TableCell>
             <TableCell className="text-right">{player.rebounds}</TableCell>
             <TableCell className="text-right">{player.assists}</TableCell>
+            <TableCell className="text-right">{player.fouls}</TableCell>
           </TableRow>
         ))}
         {/* Fila de totales */}
@@ -68,6 +71,7 @@ function TeamTable({ players }: { players: Player[] }) {
           <TableCell className="text-right">{totals.threePointShots}</TableCell>
           <TableCell className="text-right">{totals.rebounds}</TableCell>
           <TableCell className="text-right">{totals.assists}</TableCell>
+          <TableCell className="text-right">{totals.fouls}</TableCell>
         </TableRow>
       </TableBody>
     </Table>
