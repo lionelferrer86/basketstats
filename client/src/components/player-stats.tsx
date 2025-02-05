@@ -18,9 +18,9 @@ interface PlayerStatsProps {
 }
 
 // Componente para el modal de estadísticas
-function StatsDialog({ player, isOpen, onClose }: { 
-  player: Player; 
-  isOpen: boolean; 
+function StatsDialog({ player, isOpen, onClose }: {
+  player: Player;
+  isOpen: boolean;
   onClose: () => void;
 }) {
   return (
@@ -29,18 +29,30 @@ function StatsDialog({ player, isOpen, onClose }: {
         <DialogHeader>
           <DialogTitle>Estadísticas de {player.name}</DialogTitle>
         </DialogHeader>
-        <div className="grid grid-cols-3 gap-4 py-4">
-          <div className="text-center">
-            <div className="text-sm text-gray-500">PTS</div>
-            <div className="text-2xl font-bold">{player.points}</div>
+        <div className="space-y-6 py-4">
+          <div className="text-center border-b pb-4">
+            <div className="text-2xl font-bold mb-1">{player.points}</div>
+            <div className="text-sm text-gray-500">Puntos Totales</div>
           </div>
-          <div className="text-center">
-            <div className="text-sm text-gray-500">REB</div>
-            <div className="text-2xl font-bold">{player.rebounds}</div>
+          <div className="grid grid-cols-2 gap-4 border-b pb-4">
+            <div className="text-center">
+              <div className="text-xl font-bold">{player.twoPointShots}</div>
+              <div className="text-sm text-gray-500">Tiros de 2pts</div>
+            </div>
+            <div className="text-center">
+              <div className="text-xl font-bold">{player.threePointShots}</div>
+              <div className="text-sm text-gray-500">Tiros de 3pts</div>
+            </div>
           </div>
-          <div className="text-center">
-            <div className="text-sm text-gray-500">AST</div>
-            <div className="text-2xl font-bold">{player.assists}</div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="text-center">
+              <div className="text-xl font-bold">{player.rebounds}</div>
+              <div className="text-sm text-gray-500">Rebotes</div>
+            </div>
+            <div className="text-center">
+              <div className="text-xl font-bold">{player.assists}</div>
+              <div className="text-sm text-gray-500">Asistencias</div>
+            </div>
           </div>
         </div>
       </DialogContent>
@@ -53,11 +65,11 @@ export function PlayerStats({ players }: PlayerStatsProps) {
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
 
   const updateStats = useMutation({
-    mutationFn: async ({ 
-      playerId, 
-      points = 0, 
-      rebounds = 0, 
-      assists = 0 
+    mutationFn: async ({
+      playerId,
+      points = 0,
+      rebounds = 0,
+      assists = 0
     }: {
       playerId: number;
       points?: number;
@@ -77,7 +89,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
     },
     onError: () => {
-      toast({ 
+      toast({
         title: "Error al actualizar estadísticas",
         variant: "destructive"
       });
@@ -85,7 +97,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
   });
 
   const handleAction = async (
-    player: Player, 
+    player: Player,
     action: { points?: number; rebounds?: number; assists?: number }
   ) => {
     await updateStats.mutateAsync({ playerId: player.id, ...action });
@@ -145,7 +157,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
 
       {/* Modal de estadísticas */}
       {selectedPlayer && (
-        <StatsDialog 
+        <StatsDialog
           player={selectedPlayer}
           isOpen={!!selectedPlayer}
           onClose={() => setSelectedPlayer(null)}

@@ -4,13 +4,20 @@ export interface IStorage {
   getPlayers(): Promise<Player[]>;
   getPlayer(id: number, team?: string): Promise<Player | undefined>;
   addPlayer(player: InsertPlayer): Promise<Player>;
-  updatePlayerStats(playerId: number, points?: number, rebounds?: number, assists?: number): Promise<Player>;
+  updatePlayerStats(
+    playerId: number, 
+    points?: number, 
+    rebounds?: number, 
+    assists?: number, 
+    isTwoPointer?: boolean, 
+    isThreePointer?: boolean
+  ): Promise<Player>;
   getEvents(): Promise<GameEvent[]>;
   addEvent(event: InsertEvent): Promise<GameEvent>;
 }
 
 export class MemStorage implements IStorage {
-  private players: Map<string, Player>; // key: `${number}-${team}`
+  private players: Map<string, Player>;
   private events: Map<number, GameEvent>;
   private eventId: number;
 
@@ -37,16 +44,17 @@ export class MemStorage implements IStorage {
       return this.players.get(this.getPlayerKey(id, team));
     }
 
-    // Si no se especifica equipo, buscar por número
     const allPlayers = Array.from(this.players.values());
     return allPlayers.find(p => p.number === id);
   }
 
   async addPlayer(insertPlayer: InsertPlayer): Promise<Player> {
     const player: Player = {
-      id: Math.floor(Math.random() * 10000), // Generar ID único aleatorio
+      id: Math.floor(Math.random() * 10000),
       number: insertPlayer.number,
       points: 0,
+      twoPointShots: 0,
+      threePointShots: 0,
       rebounds: 0,
       assists: 0,
       ...insertPlayer,
@@ -54,7 +62,6 @@ export class MemStorage implements IStorage {
 
     const key = this.getPlayerKey(player.number, player.team);
 
-    // Verificar si ya existe un jugador con ese número en ese equipo
     if (this.players.has(key)) {
       throw new Error(`Ya existe un jugador con el número ${player.number} en el equipo ${this.getTeamName(player.team)}`);
     }
@@ -67,9 +74,10 @@ export class MemStorage implements IStorage {
     playerId: number,
     points?: number,
     rebounds?: number,
-    assists?: number
+    assists?: number,
+    isTwoPointer?: boolean,
+    isThreePointer?: boolean
   ): Promise<Player> {
-    // Buscar el jugador por ID
     const player = Array.from(this.players.values()).find(p => p.id === playerId);
     if (!player) throw new Error(`Jugador ${playerId} no encontrado`);
 
@@ -79,6 +87,8 @@ export class MemStorage implements IStorage {
       points: points !== undefined ? player.points + points : player.points,
       rebounds: rebounds !== undefined ? player.rebounds + rebounds : player.rebounds,
       assists: assists !== undefined ? player.assists + assists : player.assists,
+      twoPointShots: isTwoPointer ? player.twoPointShots + 1 : player.twoPointShots,
+      threePointShots: isThreePointer ? player.threePointShots + 1 : player.threePointShots,
     };
 
     this.players.set(key, updatedPlayer);
@@ -90,7 +100,6 @@ export class MemStorage implements IStorage {
   }
 
   async addEvent(insertEvent: InsertEvent): Promise<GameEvent> {
-    // Buscar el jugador
     const player = await this.getPlayer(insertEvent.playerId, insertEvent.team);
     if (!player) {
       const teamMsg = insertEvent.team ? ` del equipo ${this.getTeamName(insertEvent.team)}` : '';
@@ -99,13 +108,14 @@ export class MemStorage implements IStorage {
 
     const id = this.eventId++;
 
-    // Crear una descripción más detallada del evento
     let eventDescription = '';
     const teamName = this.getTeamName(player.team);
 
     if (insertEvent.points) {
       eventDescription = `${teamName}: ${player.name} anotó ${insertEvent.points} puntos`;
-      await this.updatePlayerStats(player.id, insertEvent.points);
+      const isTwoPointer = insertEvent.points === 2;
+      const isThreePointer = insertEvent.points === 3;
+      await this.updatePlayerStats(player.id, insertEvent.points, undefined, undefined, isTwoPointer, isThreePointer);
     } else if (insertEvent.eventType.toLowerCase().includes('rebote')) {
       eventDescription = `${teamName}: ${player.name} capturó un rebote`;
       await this.updatePlayerStats(player.id, undefined, 1);
