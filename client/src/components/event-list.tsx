@@ -3,11 +3,20 @@ import { Card } from "@/components/ui/card";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import type { GameEvent } from "@shared/schema";
+import { useTeamNames } from "@/contexts/TeamContext";
 
 export function EventList() {
   const { data: events = [] } = useQuery<GameEvent[]>({
     queryKey: ["/api/events"]
   });
+  const { teamNames } = useTeamNames();
+
+  // Función para reemplazar "Local" y "Visitante" con los nombres personalizados
+  const formatEventMessage = (message: string) => {
+    return message
+      .replace(/^Local:/, `${teamNames.home}:`)
+      .replace(/^Visitante:/, `${teamNames.away}:`);
+  };
 
   return (
     <Card className="p-4">
@@ -19,7 +28,7 @@ export function EventList() {
             className="p-3 bg-gray-50 rounded flex justify-between items-center"
           >
             <div className="flex-1">
-              <span className="text-gray-900">{event.eventType}</span>
+              <span className="text-gray-900">{formatEventMessage(event.eventType)}</span>
             </div>
             <div className="text-sm text-gray-500 ml-2">
               {format(new Date(event.timestamp), "HH:mm:ss", { locale: es })}
