@@ -81,15 +81,19 @@ export function PlayerStats({ players }: PlayerStatsProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ points, rebounds, assists }),
       });
-      if (!res.ok) throw new Error("Failed to update stats");
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to update stats");
+      }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/players"] });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Error al actualizar estadísticas",
+        description: error.message,
         variant: "destructive"
       });
     },
@@ -124,28 +128,34 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     player: Player,
     action: { points?: number; rebounds?: number; assists?: number }
   ) => {
-    await updateStats.mutateAsync({ playerId: player.id, ...action });
+    try {
+      // Primero actualizamos las estadísticas y esperamos que termine
+      await updateStats.mutateAsync({ playerId: player.id, ...action });
 
-    // Registrar el evento correspondiente
-    if (action.points) {
-      addEvent.mutate({
-        playerId: player.number,
-        team: player.team,
-        eventType: `Anotación de ${action.points} puntos`,
-        points: action.points
-      });
-    } else if (action.rebounds) {
-      addEvent.mutate({
-        playerId: player.number,
-        team: player.team,
-        eventType: "Capturó un rebote"
-      });
-    } else if (action.assists) {
-      addEvent.mutate({
-        playerId: player.number,
-        team: player.team,
-        eventType: "Dio una asistencia"
-      });
+      // Solo después de actualizar las estadísticas, registramos el evento
+      if (action.points) {
+        await addEvent.mutateAsync({
+          playerId: player.number,
+          team: player.team,
+          eventType: `Anotación de ${action.points} puntos`,
+          points: action.points
+        });
+      } else if (action.rebounds) {
+        await addEvent.mutateAsync({
+          playerId: player.number,
+          team: player.team,
+          eventType: "Capturó un rebote"
+        });
+      } else if (action.assists) {
+        await addEvent.mutateAsync({
+          playerId: player.number,
+          team: player.team,
+          eventType: "Dio una asistencia"
+        });
+      }
+    } catch (error) {
+      // Los errores ya son manejados por los onError de las mutaciones
+      console.error("Error en handleAction:", error);
     }
   };
 
