@@ -67,11 +67,15 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     mutationFn: async ({
       player,
       eventType,
-      points
+      points,
+      rebounds,
+      assists
     }: {
       player: Player;
       eventType: string;
       points?: number;
+      rebounds?: number;
+      assists?: number;
     }) => {
       const res = await fetch("/api/events", {
         method: "POST",
@@ -80,7 +84,9 @@ export function PlayerStats({ players }: PlayerStatsProps) {
           playerId: player.number,
           team: player.team,
           eventType,
-          points
+          points,
+          rebounds,
+          assists
         }),
       });
       if (!res.ok) {
@@ -91,6 +97,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/players"] });
     },
     onError: (error: Error) => {
       toast({
@@ -101,72 +108,26 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     }
   });
 
-  const updateStats = useMutation({
-    mutationFn: async ({
-      playerId,
-      points,
-      rebounds,
-      assists
-    }: {
-      playerId: number;
-      points?: number;
-      rebounds?: number;
-      assists?: number;
-    }) => {
-      const res = await fetch(`/api/players/${playerId}/stats`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ points, rebounds, assists }),
-      });
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message || "Failed to update stats");
-      }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/players"] });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error al actualizar estadísticas",
-        description: error.message,
-        variant: "destructive"
-      });
-    },
-  });
-
   const handleAction = async (
     player: Player,
     action: { points?: number; rebounds?: number; assists?: number }
   ) => {
     try {
-      // Primero actualizar las estadísticas
-      const updatedPlayer = await updateStats.mutateAsync({ 
-        playerId: player.id, 
-        ...action 
-      });
-
-      // Luego registrar el evento apropiado
+      let eventType = '';
       if (action.points) {
-        await addEvent.mutateAsync({
-          player,
-          eventType: `Anotación de ${action.points} puntos`,
-          points: action.points
-        });
+        eventType = `Anotación de ${action.points} puntos`;
       } else if (action.rebounds) {
-        await addEvent.mutateAsync({
-          player,
-          eventType: "Capturó un rebote"
-        });
+        eventType = "Capturó un rebote";
       } else if (action.assists) {
-        await addEvent.mutateAsync({
-          player,
-          eventType: "Dio una asistencia"
-        });
+        eventType = "Dio una asistencia";
       }
+
+      await addEvent.mutateAsync({
+        player,
+        eventType,
+        ...action
+      });
     } catch (error) {
-      // Los errores ya son manejados por los onError de las mutaciones
       console.error("Error en handleAction:", error);
     }
   };
