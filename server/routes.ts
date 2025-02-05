@@ -91,9 +91,8 @@ export function registerRoutes(app: Express): Server {
   });
 
   app.post("/api/players/:id/stats", async (req, res) => {
-    const { action } = req.body;
+    const { points, rebounds, assists } = req.body;
     const playerId = parseInt(req.params.id);
-    const { points, rebounds, assists } = action;
 
     try {
       const isTwoPointer = points === 2;

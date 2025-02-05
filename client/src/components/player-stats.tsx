@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { BarChart2 } from "lucide-react";
 import {
@@ -68,15 +67,19 @@ export function PlayerStats({ players }: PlayerStatsProps) {
   const updateStats = useMutation({
     mutationFn: async ({
       playerId,
-      action
+      points,
+      rebounds,
+      assists
     }: {
       playerId: number;
-      action: { points?: number; rebounds?: number; assists?: number };
+      points?: number;
+      rebounds?: number;
+      assists?: number;
     }) => {
       const res = await fetch(`/api/players/${playerId}/stats`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(action),
+        body: JSON.stringify({ points, rebounds, assists }),
       });
       if (!res.ok) throw new Error("Failed to update stats");
       return res.json();
@@ -121,7 +124,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     player: Player,
     action: { points?: number; rebounds?: number; assists?: number }
   ) => {
-    await updateStats.mutateAsync({ playerId: player.id, action });
+    await updateStats.mutateAsync({ playerId: player.id, ...action });
 
     // Registrar el evento correspondiente
     if (action.points) {
