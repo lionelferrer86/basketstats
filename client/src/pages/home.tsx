@@ -30,25 +30,23 @@ export default function Home() {
       {/* Top Bar */}
       <div className="bg-white shadow-md py-2">
         <div className="container mx-auto px-4 flex justify-end gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setShowTeamSettings(true)}
+            className="flex items-center gap-2"
+          >
+            <Settings className="h-4 w-4" />
+            Configurar Equipos
+          </Button>
           {hasPlayers && (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => setShowStats(true)}
-                className="flex items-center gap-2"
-              >
-                <BarChart2 className="h-4 w-4" />
-                Ver Estadísticas
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => setShowTeamSettings(true)}
-                className="flex items-center gap-2"
-              >
-                <Settings className="h-4 w-4" />
-                Configurar Equipos
-              </Button>
-            </>
+            <Button
+              variant="outline"
+              onClick={() => setShowStats(true)}
+              className="flex items-center gap-2"
+            >
+              <BarChart2 className="h-4 w-4" />
+              Ver Estadísticas
+            </Button>
           )}
         </div>
       </div>
