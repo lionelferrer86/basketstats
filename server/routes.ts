@@ -125,16 +125,6 @@ export function registerRoutes(app: Express): Server {
     }
 
     try {
-      // Verificar primero si el jugador existe
-      const player = await storage.getPlayer(result.data.playerId, result.data.team);
-      if (!player) {
-        const teamMsg = result.data.team ? ` del equipo ${result.data.team}` : '';
-        res.status(404).json({ 
-          message: `No existe ningún jugador con el número ${result.data.playerId}${teamMsg}. Primero debes añadir al jugador al equipo.` 
-        });
-        return;
-      }
-
       const event = await storage.addEvent(result.data);
       res.json(event);
     } catch (error: any) {
@@ -159,6 +149,22 @@ export function registerRoutes(app: Express): Server {
         });
         return;
       }
+
+      // Convertir playerId a número en caso de que venga como string
+      if (typeof interpretation.playerId === 'string') {
+        interpretation.playerId = parseInt(interpretation.playerId);
+      }
+
+      // Verificar si el jugador existe antes de procesar el comando
+      const player = await storage.getPlayer(interpretation.playerId, interpretation.team);
+      if (!player) {
+        const teamMsg = interpretation.team ? ` del equipo ${interpretation.team === 'home' ? 'Local' : 'Visitante'}` : '';
+        res.status(404).json({ 
+          message: `No existe el jugador número ${interpretation.playerId}${teamMsg}` 
+        });
+        return;
+      }
+
       res.json(interpretation);
     } catch (error: any) {
       console.error("Error en /api/interpret-command:", error);

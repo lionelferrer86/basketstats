@@ -100,13 +100,33 @@ export class MemStorage implements IStorage {
   }
 
   async addEvent(insertEvent: InsertEvent): Promise<GameEvent> {
+    // Buscar el jugador primero
+    const player = await this.getPlayer(insertEvent.playerId, insertEvent.team);
+    if (!player) {
+      const teamMsg = insertEvent.team ? ` del equipo ${this.getTeamName(insertEvent.team)}` : '';
+      throw new Error(`No existe el jugador ${insertEvent.playerId}${teamMsg}`);
+    }
+
     const id = this.eventId++;
+    const teamName = this.getTeamName(player.team);
+
+    // Formatear el mensaje del evento
+    let eventType = `${teamName}: ${player.name} `;
+    if (insertEvent.points) {
+      eventType += `anotó ${insertEvent.points} puntos`;
+    } else if (insertEvent.eventType.toLowerCase().includes('rebote')) {
+      eventType += 'capturó un rebote';
+    } else if (insertEvent.eventType.toLowerCase().includes('asistencia')) {
+      eventType += 'dio una asistencia';
+    } else {
+      eventType += insertEvent.eventType;
+    }
 
     const event: GameEvent = {
       id,
-      playerId: insertEvent.playerId,
-      team: insertEvent.team,
-      eventType: insertEvent.eventType,
+      playerId: player.id,
+      team: player.team,
+      eventType,
       points: insertEvent.points,
       timestamp: new Date(),
     };
