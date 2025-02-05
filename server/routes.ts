@@ -32,18 +32,19 @@ async function interpretVoiceCommand(command: string) {
           - Si dice "asistencia", "pase", "asiste" o similar, es una acción de asistencia
           - El número del jugador puede aparecer como "número X", "el X", "#X", "jugador X" o solo "X"
           - Extrae el número del jugador incluso si está escrito con palabras
-          - El equipo puede mencionarse como:
-            * "home", "local", "casa", "locales" → "home"
-            * "away", "visitante", "visita", "visitantes" → "away"
-          - Si no se menciona el equipo, no incluyas el campo team en la respuesta
+          - El equipo debe ser reconocido con las siguientes palabras clave:
+            * "home" (equipo local): "local", "locales", "casa", "de casa"
+            * "away" (equipo visitante): "visitante", "visitantes", "visita", "fuera"
+          - Si no se menciona explícitamente el equipo, NO asumas uno por defecto
           - Si no puedes identificar claramente la acción o el jugador, responde null
 
           EJEMPLOS:
-          "tres puntos para el 22 del equipo local" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
-          "el 5 visitante hace una canasta" -> { "playerId": 5, "team": "away", "eventType": "Anotación de 2 puntos", "points": 2 }
-          "rebote para el 22 de home" -> { "playerId": 22, "team": "home", "eventType": "Capturó un rebote", "rebounds": 1 }
-          "asistencia del 11 local" -> { "playerId": 11, "team": "home", "eventType": "Dio una asistencia", "assists": 1 }
-          "número veintidós local anota tres" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
+          "el jugador 22 del equipo local anota tres" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
+          "local 5 hace una canasta" -> { "playerId": 5, "team": "home", "eventType": "Anotación de 2 puntos", "points": 2 }
+          "rebote para el 22 local" -> { "playerId": 22, "team": "home", "eventType": "Capturó un rebote", "rebounds": 1 }
+          "el 11 de casa anota tres puntos" -> { "playerId": 11, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
+          "asistencia del número once de los locales" -> { "playerId": 11, "team": "home", "eventType": "Dio una asistencia", "assists": 1 }
+          "local número veintidós anota tres" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
 
           Responde SOLO con el JSON, sin texto adicional.`
         },
