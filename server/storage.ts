@@ -114,10 +114,16 @@ export class MemStorage implements IStorage {
     let eventType = `${teamName}: ${player.name} `;
     if (insertEvent.points) {
       eventType += `anotó ${insertEvent.points} puntos`;
+      // Actualizar estadísticas del jugador
+      const isTwoPointer = insertEvent.points === 2;
+      const isThreePointer = insertEvent.points === 3;
+      await this.updatePlayerStats(player.id, insertEvent.points, undefined, undefined, isTwoPointer, isThreePointer);
     } else if (insertEvent.eventType.toLowerCase().includes('rebote')) {
       eventType += 'capturó un rebote';
+      await this.updatePlayerStats(player.id, undefined, 1);
     } else if (insertEvent.eventType.toLowerCase().includes('asistencia')) {
       eventType += 'dio una asistencia';
+      await this.updatePlayerStats(player.id, undefined, undefined, 1);
     } else {
       eventType += insertEvent.eventType;
     }
