@@ -8,14 +8,14 @@ const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY
 });
 
-async function interpretVoiceCommand(command: string) {
+async function interpretVoiceCommand(command: string, teamNames: { home: string; away: string }) {
   try {
     const response = await openai.chat.completions.create({
       model: "gpt-3.5-turbo-0125",
       messages: [
         {
           role: "system",
-          content: `Eres un asistente para un juego de baloncesto que interpreta comandos de voz.
+          content: `Eres un asistente especializado en interpretar comandos de voz para un juego de baloncesto.
 
           TAREA:
           Analiza el comando y extrae:
@@ -33,18 +33,17 @@ async function interpretVoiceCommand(command: string) {
           - El número del jugador puede aparecer como "número X", "el X", "#X", "jugador X" o solo "X"
           - Extrae el número del jugador incluso si está escrito con palabras
           - El equipo debe ser reconocido con las siguientes palabras clave:
-            * "home" (equipo local): "local", "locales", "casa", "de casa"
-            * "away" (equipo visitante): "visitante", "visitantes", "visita", "fuera"
+            * "home" (equipo local): "${teamNames.home}", "local", "locales", "casa"
+            * "away" (equipo visitante): "${teamNames.away}", "visitante", "visitantes"
           - Si no se menciona explícitamente el equipo, NO asumas uno por defecto
           - Si no puedes identificar claramente la acción o el jugador, responde null
 
           EJEMPLOS:
-          "el jugador 22 del equipo local anota tres" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
-          "local 5 hace una canasta" -> { "playerId": 5, "team": "home", "eventType": "Anotación de 2 puntos", "points": 2 }
-          "rebote para el 22 local" -> { "playerId": 22, "team": "home", "eventType": "Capturó un rebote", "rebounds": 1 }
-          "el 11 de casa anota tres puntos" -> { "playerId": 11, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
-          "asistencia del número once de los locales" -> { "playerId": 11, "team": "home", "eventType": "Dio una asistencia", "assists": 1 }
-          "local número veintidós anota tres" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
+          "tres puntos para el 22 de ${teamNames.home}" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
+          "${teamNames.away} 5 hace una canasta" -> { "playerId": 5, "team": "away", "eventType": "Anotación de 2 puntos", "points": 2 }
+          "rebote para el 22 de ${teamNames.home}" -> { "playerId": 22, "team": "home", "eventType": "Capturó un rebote", "rebounds": 1 }
+          "el 11 de ${teamNames.home} anota tres puntos" -> { "playerId": 11, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
+          "asistencia del número once de ${teamNames.away}" -> { "playerId": 11, "team": "away", "eventType": "Dio una asistencia", "assists": 1 }
 
           Responde SOLO con el JSON, sin texto adicional.`
         },
@@ -136,14 +135,19 @@ export function registerRoutes(app: Express): Server {
   });
 
   app.post("/api/interpret-command", async (req, res) => {
-    const { command } = req.body;
+    const { command, teamNames } = req.body;
     if (!command) {
       res.status(400).json({ message: "El comando es requerido" });
       return;
     }
 
+    if (!teamNames) {
+      res.status(400).json({ message: "Los nombres de los equipos son requeridos" });
+      return;
+    }
+
     try {
-      const interpretation = await interpretVoiceCommand(command);
+      const interpretation = await interpretVoiceCommand(command, teamNames);
       if (!interpretation) {
         res.status(400).json({ 
           message: "No se pudo interpretar el comando. Por favor intenta de otra manera." 
@@ -159,7 +163,7 @@ export function registerRoutes(app: Express): Server {
       // Verificar si el jugador existe antes de procesar el comando
       const player = await storage.getPlayer(interpretation.playerId, interpretation.team);
       if (!player) {
-        const teamMsg = interpretation.team ? ` del equipo ${interpretation.team === 'home' ? 'Local' : 'Visitante'}` : '';
+        const teamMsg = interpretation.team ? ` del equipo ${interpretation.team === 'home' ? teamNames.home : teamNames.away}` : '';
         res.status(404).json({ 
           message: `No existe el jugador número ${interpretation.playerId}${teamMsg}` 
         });

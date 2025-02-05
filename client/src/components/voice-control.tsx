@@ -4,11 +4,13 @@ import { Mic, MicOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
+import { useTeamNames } from "@/contexts/TeamContext";
 
 export function VoiceControl() {
   const [isListening, setIsListening] = useState(false);
   const [recognition, setRecognition] = useState<any>(null);
   const { toast } = useToast();
+  const { teamNames } = useTeamNames();
 
   const addEvent = useMutation({
     mutationFn: async (event: { playerId: number; eventType: string; points?: number; rebounds?: number; assists?: number }) => {
@@ -42,7 +44,10 @@ export function VoiceControl() {
       const res = await fetch("/api/interpret-command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ command }),
+        body: JSON.stringify({ 
+          command,
+          teamNames // Enviamos los nombres personalizados
+        }),
       });
       if (!res.ok) {
         const error = await res.json();
@@ -67,8 +72,8 @@ export function VoiceControl() {
   useEffect(() => {
     if (typeof window !== "undefined" && "webkitSpeechRecognition" in window) {
       const recognition = new (window as any).webkitSpeechRecognition();
-      recognition.continuous = false; // Cambiado a false para evitar múltiples eventos
-      recognition.interimResults = false; // Cambiado a false para solo recibir resultados finales
+      recognition.continuous = false;
+      recognition.interimResults = false;
       recognition.lang = 'es-ES';
 
       recognition.onresult = async (event: any) => {
@@ -77,7 +82,6 @@ export function VoiceControl() {
           const command = lastResult[0].transcript.trim();
           console.log("Comando recibido:", command);
 
-          // Detener el reconocimiento antes de procesar el comando
           recognition.stop();
           setIsListening(false);
 
@@ -103,7 +107,6 @@ export function VoiceControl() {
 
       setRecognition(recognition);
 
-      // Cleanup al desmontar el componente
       return () => {
         if (recognition) {
           recognition.stop();
@@ -131,7 +134,7 @@ export function VoiceControl() {
       recognition.start();
       toast({ 
         title: "Control de voz activado",
-        description: "Puedes decir:\n- '3 puntos para el 22'\n- 'el 5 hace una canasta'\n- 'rebote para el 22'"
+        description: `Puedes decir:\n- 'tres puntos para el 22 de ${teamNames.home}'\n- 'el 5 de ${teamNames.away} hace una canasta'\n- 'rebote para el 22 de ${teamNames.home}'`
       });
     }
     setIsListening(!isListening);
@@ -153,7 +156,7 @@ export function VoiceControl() {
 
       <div className="mt-4 text-sm text-gray-500">
         {isListening 
-          ? "Escuchando... Di por ejemplo:\n'3 puntos para el 22' o 'rebote para el 22'"
+          ? `Escuchando... Di por ejemplo:\n'3 puntos para el 22 de ${teamNames.home}' o 'rebote para el 22 de ${teamNames.away}'`
           : "Haz clic en el micrófono para activar el control de voz"
         }
       </div>
