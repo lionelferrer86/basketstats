@@ -46,7 +46,7 @@ export function VoiceControl() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
           command,
-          teamNames // Enviamos los nombres personalizados
+          teamNames 
         }),
       });
       if (!res.ok) {
@@ -141,7 +141,7 @@ export function VoiceControl() {
   };
 
   return (
-    <Card className="p-4">
+    <Card className="p-4 w-full max-w-sm">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold">Control de Voz</h2>
         <button

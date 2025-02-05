@@ -52,9 +52,10 @@ export default function Home() {
       </div>
 
       <div className="container mx-auto px-4 py-8">
-        {/* Scoreboard Section */}
-        <div className="flex justify-center items-center mb-8">
+        {/* Scoreboard and Voice Control Section */}
+        <div className="flex flex-col md:flex-row justify-center items-start gap-6 mb-8">
           <Scoreboard players={players} showStats={showStats} setShowStats={setShowStats} />
+          <VoiceControl />
         </div>
 
         {/* Teams Section - Two Columns */}
@@ -85,9 +86,8 @@ export default function Home() {
           </div>
         )}
 
-        {/* Controls and Events Section */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <VoiceControl />
+        {/* Events Section */}
+        <div className="max-w-xl mx-auto">
           <EventList />
         </div>
 
