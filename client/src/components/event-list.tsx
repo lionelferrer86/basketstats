@@ -18,11 +18,16 @@ export function EventList() {
       .replace(/^Visitante:/, `${teamNames.away}:`);
   };
 
+  // Ordenar eventos por timestamp de forma descendente (más reciente primero)
+  const sortedEvents = [...events].sort((a, b) => 
+    new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  );
+
   return (
     <Card className="p-4">
       <h2 className="text-xl font-bold mb-4">Eventos del Juego</h2>
       <div className="space-y-2 max-h-[400px] overflow-y-auto">
-        {events.map(event => (
+        {sortedEvents.map(event => (
           <div 
             key={event.id} 
             className="p-3 bg-gray-50 rounded flex justify-between items-center"
@@ -35,7 +40,7 @@ export function EventList() {
             </div>
           </div>
         ))}
-        {events.length === 0 && (
+        {sortedEvents.length === 0 && (
           <div className="text-center text-gray-500 py-4">
             No hay eventos registrados
           </div>
