@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { TeamStatsDialog } from "./team-stats-dialog";
+import { motion, AnimatePresence } from "framer-motion";
 import type { Player } from "@shared/schema";
 
 interface ScoreboardProps {
@@ -27,7 +28,18 @@ export function Scoreboard({ players, showStats, setShowStats }: ScoreboardProps
         {/* Local Team */}
         <div className="text-center flex-1">
           <h2 className="text-3xl font-bold text-[#C9082A] mb-2">{teamNames.home}</h2>
-          <div className="text-6xl font-bold">{homeScore}</div>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={homeScore}
+              initial={{ y: -20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 20, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 300, damping: 25 }}
+              className="text-6xl font-bold"
+            >
+              {homeScore}
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         <div className="text-2xl font-bold px-8">VS</div>
@@ -35,7 +47,18 @@ export function Scoreboard({ players, showStats, setShowStats }: ScoreboardProps
         {/* Away Team */}
         <div className="text-center flex-1">
           <h2 className="text-3xl font-bold text-[#17408B] mb-2">{teamNames.away}</h2>
-          <div className="text-6xl font-bold">{awayScore}</div>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={awayScore}
+              initial={{ y: -20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 20, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 300, damping: 25 }}
+              className="text-6xl font-bold"
+            >
+              {awayScore}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </div>
 

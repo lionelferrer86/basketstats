@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import type { GameEvent } from "@shared/schema";
 import { useTeamNames } from "@/contexts/TeamContext";
+import { motion, AnimatePresence } from "framer-motion";
 
 export function EventList() {
   const { data: events = [] } = useQuery<GameEvent[]>({
@@ -27,19 +28,26 @@ export function EventList() {
         <h2 className="text-xl font-bold">Eventos del Juego</h2>
       </div>
       <div className="p-2 space-y-2 overflow-y-auto">
-        {sortedEvents.map(event => (
-          <div 
-            key={event.id} 
-            className="p-2 bg-gray-50 rounded flex justify-between items-start text-sm"
-          >
-            <div className="flex-1 pr-2">
-              <span className="text-gray-900">{formatEventMessage(event.eventType)}</span>
-            </div>
-            <div className="text-xs text-gray-500 whitespace-nowrap">
-              {format(new Date(event.timestamp), "HH:mm:ss", { locale: es })}
-            </div>
-          </div>
-        ))}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {sortedEvents.map(event => (
+            <motion.div 
+              key={event.id}
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
+              transition={{ type: "spring", stiffness: 500, damping: 30 }}
+              layout
+              className="p-2 bg-gray-50 rounded flex justify-between items-start text-sm"
+            >
+              <div className="flex-1 pr-2">
+                <span className="text-gray-900">{formatEventMessage(event.eventType)}</span>
+              </div>
+              <div className="text-xs text-gray-500 whitespace-nowrap">
+                {format(new Date(event.timestamp), "HH:mm:ss", { locale: es })}
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
         {sortedEvents.length === 0 && (
           <div className="text-center text-gray-500 py-4">
             No hay eventos registrados
