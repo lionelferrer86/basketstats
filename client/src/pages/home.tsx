@@ -26,11 +26,13 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-[#F4F4F4] text-[#333333]">
       <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-8">
+        {/* Scoreboard Section */}
+        <div className="flex justify-center items-center mb-8 relative">
           <Scoreboard players={players} />
           <Button 
             onClick={() => setShowTeamSettings(true)}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 absolute right-0"
+            variant="outline"
           >
             <Settings className="h-4 w-4" />
             Configurar Equipos

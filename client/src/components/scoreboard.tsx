@@ -18,18 +18,18 @@ export function Scoreboard({ players }: ScoreboardProps) {
     .reduce((sum, p) => sum + p.points, 0);
 
   return (
-    <Card className="p-6 bg-white shadow-lg">
+    <Card className="p-8 bg-white shadow-lg flex-1 max-w-3xl">
       <div className="flex justify-between items-center">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-[#C9082A]">{teamNames.home}</h2>
-          <div className="text-4xl font-bold">{homeScore}</div>
+        <div className="text-center flex-1">
+          <h2 className="text-3xl font-bold text-[#C9082A] mb-2">{teamNames.home}</h2>
+          <div className="text-5xl font-bold">{homeScore}</div>
         </div>
 
-        <div className="text-xl font-bold px-4">VS</div>
+        <div className="text-2xl font-bold px-8">VS</div>
 
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-[#17408B]">{teamNames.away}</h2>
-          <div className="text-4xl font-bold">{awayScore}</div>
+        <div className="text-center flex-1">
+          <h2 className="text-3xl font-bold text-[#17408B] mb-2">{teamNames.away}</h2>
+          <div className="text-5xl font-bold">{awayScore}</div>
         </div>
       </div>
     </Card>
