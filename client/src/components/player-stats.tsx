@@ -33,7 +33,6 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/players"] });
-      toast({ title: "Estadísticas actualizadas" });
     },
     onError: () => {
       toast({ 
@@ -42,6 +41,62 @@ export function PlayerStats({ players }: PlayerStatsProps) {
       });
     },
   });
+
+  const addEvent = useMutation({
+    mutationFn: async (event: { playerId: number; team: string; eventType: string; points?: number }) => {
+      const res = await fetch("/api/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(event),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Error al registrar evento");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+      toast({ title: "Evento registrado correctamente" });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al registrar evento",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
+
+  const handleAction = async (
+    player: Player, 
+    action: { points?: number; rebounds?: number; assists?: number }
+  ) => {
+    // Primero actualizamos las estadísticas
+    await updateStats.mutateAsync({ playerId: player.id, ...action });
+
+    // Luego registramos el evento correspondiente
+    if (action.points) {
+      addEvent.mutate({ 
+        playerId: player.number,
+        team: player.team,
+        eventType: `Anotación de ${action.points} puntos`,
+        points: action.points
+      });
+    } else if (action.rebounds) {
+      addEvent.mutate({ 
+        playerId: player.number,
+        team: player.team,
+        eventType: "Capturó un rebote"
+      });
+    } else if (action.assists) {
+      addEvent.mutate({ 
+        playerId: player.number,
+        team: player.team,
+        eventType: "Dio una asistencia"
+      });
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -71,37 +126,25 @@ export function PlayerStats({ players }: PlayerStatsProps) {
             <div className="flex gap-2 flex-wrap">
               <button
                 className="px-4 py-2 bg-[#C9082A] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
-                onClick={() => updateStats.mutate({ 
-                  playerId: player.id, 
-                  points: 3 
-                })}
+                onClick={() => handleAction(player, { points: 3 })}
               >
                 +3 PTS
               </button>
               <button
                 className="px-4 py-2 bg-[#C9082A] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
-                onClick={() => updateStats.mutate({ 
-                  playerId: player.id, 
-                  points: 2 
-                })}
+                onClick={() => handleAction(player, { points: 2 })}
               >
                 +2 PTS
               </button>
               <button
                 className="px-4 py-2 bg-[#17408B] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
-                onClick={() => updateStats.mutate({ 
-                  playerId: player.id, 
-                  rebounds: 1 
-                })}
+                onClick={() => handleAction(player, { rebounds: 1 })}
               >
                 +REB
               </button>
               <button
                 className="px-4 py-2 bg-[#17408B] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
-                onClick={() => updateStats.mutate({ 
-                  playerId: player.id, 
-                  assists: 1 
-                })}
+                onClick={() => handleAction(player, { assists: 1 })}
               >
                 +AST
               </button>
