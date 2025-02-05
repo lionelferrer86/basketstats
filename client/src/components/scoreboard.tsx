@@ -1,18 +1,16 @@
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { BarChart2 } from "lucide-react";
-import { useState } from "react";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { TeamStatsDialog } from "./team-stats-dialog";
 import type { Player } from "@shared/schema";
 
 interface ScoreboardProps {
   players: Player[];
+  showStats: boolean;
+  setShowStats: (show: boolean) => void;
 }
 
-export function Scoreboard({ players }: ScoreboardProps) {
+export function Scoreboard({ players, showStats, setShowStats }: ScoreboardProps) {
   const { teamNames } = useTeamNames();
-  const [showStats, setShowStats] = useState(false);
 
   const getTeamScore = (team: "home" | "away") => {
     return players
@@ -39,18 +37,6 @@ export function Scoreboard({ players }: ScoreboardProps) {
           <h2 className="text-3xl font-bold text-[#17408B] mb-2">{teamNames.away}</h2>
           <div className="text-6xl font-bold">{awayScore}</div>
         </div>
-      </div>
-
-      <div className="mt-6 flex justify-center">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setShowStats(true)}
-          className="flex items-center gap-2"
-        >
-          <BarChart2 className="h-4 w-4" />
-          Ver Estadísticas
-        </Button>
       </div>
 
       <TeamStatsDialog

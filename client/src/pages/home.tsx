@@ -8,10 +8,11 @@ import { TeamSettings } from "@/components/team-settings";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { useQuery } from "@tanstack/react-query";
 import type { Player } from "@shared/schema";
-import { Settings } from "lucide-react";
+import { Settings, BarChart2 } from "lucide-react";
 
 export default function Home() {
   const [showTeamSettings, setShowTeamSettings] = useState(false);
+  const [showStats, setShowStats] = useState(false);
   const { teamNames } = useTeamNames();
 
   const { data: players = [] } = useQuery<Player[]>({ 
@@ -26,20 +27,36 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] text-[#333333]">
+      {/* Top Bar */}
+      <div className="bg-white shadow-md py-2">
+        <div className="container mx-auto px-4 flex justify-end gap-2">
+          {hasPlayers && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => setShowStats(true)}
+                className="flex items-center gap-2"
+              >
+                <BarChart2 className="h-4 w-4" />
+                Ver Estadísticas
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setShowTeamSettings(true)}
+                className="flex items-center gap-2"
+              >
+                <Settings className="h-4 w-4" />
+                Configurar Equipos
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
       <div className="container mx-auto px-4 py-8">
         {/* Scoreboard Section */}
-        <div className="flex justify-center items-center mb-8 relative">
-          <Scoreboard players={players} />
-          {hasPlayers && (
-            <Button 
-              onClick={() => setShowTeamSettings(true)}
-              className="flex items-center gap-2 absolute right-0"
-              variant="outline"
-            >
-              <Settings className="h-4 w-4" />
-              Configurar Equipos
-            </Button>
-          )}
+        <div className="flex justify-center items-center mb-8">
+          <Scoreboard players={players} showStats={showStats} setShowStats={setShowStats} />
         </div>
 
         {/* Teams Section - Two Columns */}
