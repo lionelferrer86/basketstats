@@ -24,6 +24,10 @@ export class MemStorage implements IStorage {
     return `${number}-${team}`;
   }
 
+  private getTeamName(team: string): string {
+    return team === 'home' ? 'Local' : 'Visitante';
+  }
+
   async getPlayers(): Promise<Player[]> {
     return Array.from(this.players.values());
   }
@@ -52,7 +56,7 @@ export class MemStorage implements IStorage {
 
     // Verificar si ya existe un jugador con ese número en ese equipo
     if (this.players.has(key)) {
-      throw new Error(`Ya existe un jugador con el número ${player.number} en el equipo ${player.team === 'home' ? 'Local' : 'Visitante'}`);
+      throw new Error(`Ya existe un jugador con el número ${player.number} en el equipo ${this.getTeamName(player.team)}`);
     }
 
     this.players.set(key, player);
@@ -89,7 +93,7 @@ export class MemStorage implements IStorage {
     // Buscar el jugador
     const player = await this.getPlayer(insertEvent.playerId, insertEvent.team);
     if (!player) {
-      const teamMsg = insertEvent.team ? ` del equipo ${insertEvent.team === 'home' ? 'Local' : 'Visitante'}` : '';
+      const teamMsg = insertEvent.team ? ` del equipo ${this.getTeamName(insertEvent.team)}` : '';
       throw new Error(`No existe el jugador ${insertEvent.playerId}${teamMsg}`);
     }
 
@@ -97,14 +101,16 @@ export class MemStorage implements IStorage {
 
     // Crear una descripción más detallada del evento
     let eventDescription = '';
+    const teamName = this.getTeamName(player.team);
+
     if (insertEvent.points) {
-      eventDescription = `${player.name} anotó ${insertEvent.points} puntos`;
+      eventDescription = `${teamName}: ${player.name} anotó ${insertEvent.points} puntos`;
       await this.updatePlayerStats(player.id, insertEvent.points);
     } else if (insertEvent.eventType.toLowerCase().includes('rebote')) {
-      eventDescription = `${player.name} capturó un rebote`;
+      eventDescription = `${teamName}: ${player.name} capturó un rebote`;
       await this.updatePlayerStats(player.id, undefined, 1);
     } else if (insertEvent.eventType.toLowerCase().includes('asistencia')) {
-      eventDescription = `${player.name} dio una asistencia`;
+      eventDescription = `${teamName}: ${player.name} dio una asistencia`;
       await this.updatePlayerStats(player.id, undefined, undefined, 1);
     }
 
