@@ -3,13 +3,54 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import type { Player } from "@shared/schema";
+import { Button } from "@/components/ui/button";
+import { BarChart2 } from "lucide-react";
+import { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface PlayerStatsProps {
   players: Player[];
 }
 
+// Componente para el modal de estadísticas
+function StatsDialog({ player, isOpen, onClose }: { 
+  player: Player; 
+  isOpen: boolean; 
+  onClose: () => void;
+}) {
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Estadísticas de {player.name}</DialogTitle>
+        </DialogHeader>
+        <div className="grid grid-cols-3 gap-4 py-4">
+          <div className="text-center">
+            <div className="text-sm text-gray-500">PTS</div>
+            <div className="text-2xl font-bold">{player.points}</div>
+          </div>
+          <div className="text-center">
+            <div className="text-sm text-gray-500">REB</div>
+            <div className="text-2xl font-bold">{player.rebounds}</div>
+          </div>
+          <div className="text-center">
+            <div className="text-sm text-gray-500">AST</div>
+            <div className="text-2xl font-bold">{player.assists}</div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function PlayerStats({ players }: PlayerStatsProps) {
   const { toast } = useToast();
+  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
 
   const updateStats = useMutation({
     mutationFn: async ({ 
@@ -102,56 +143,62 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     <div className="space-y-4">
       {players.map(player => (
         <Card key={player.id} className="p-4 hover:shadow-lg transition-shadow">
-          <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
-            <div>
-              <h3 className="text-lg font-bold">
-                #{player.number} {player.name}
-              </h3>
-              <div className="grid grid-cols-3 gap-4 mt-2">
-                <div>
-                  <div className="text-sm text-gray-500">PTS</div>
-                  <div className="font-bold text-lg">{player.points}</div>
-                </div>
-                <div>
-                  <div className="text-sm text-gray-500">REB</div>
-                  <div className="font-bold text-lg">{player.rebounds}</div>
-                </div>
-                <div>
-                  <div className="text-sm text-gray-500">AST</div>
-                  <div className="font-bold text-lg">{player.assists}</div>
-                </div>
+          <div className="space-y-4">
+            {/* Header con número, nombre y botón de estadísticas */}
+            <div className="flex justify-between items-center">
+              <div className="flex items-center gap-2">
+                <span className="text-2xl font-bold">#{player.number}</span>
+                <span className="text-lg">{player.name}</span>
               </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedPlayer(player)}
+                className="hover:bg-gray-100"
+              >
+                <BarChart2 className="h-4 w-4" />
+              </Button>
             </div>
 
-            <div className="flex gap-2 flex-wrap">
-              <button
-                className="px-4 py-2 bg-[#C9082A] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
+            {/* Botones de acciones */}
+            <div className="flex flex-wrap gap-2">
+              <Button
                 onClick={() => handleAction(player, { points: 3 })}
+                className="bg-[#C9082A] hover:bg-opacity-90"
               >
                 +3 PTS
-              </button>
-              <button
-                className="px-4 py-2 bg-[#C9082A] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
+              </Button>
+              <Button
                 onClick={() => handleAction(player, { points: 2 })}
+                className="bg-[#C9082A] hover:bg-opacity-90"
               >
                 +2 PTS
-              </button>
-              <button
-                className="px-4 py-2 bg-[#17408B] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
+              </Button>
+              <Button
                 onClick={() => handleAction(player, { rebounds: 1 })}
+                className="bg-[#17408B] hover:bg-opacity-90"
               >
                 +REB
-              </button>
-              <button
-                className="px-4 py-2 bg-[#17408B] text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
+              </Button>
+              <Button
                 onClick={() => handleAction(player, { assists: 1 })}
+                className="bg-[#17408B] hover:bg-opacity-90"
               >
                 +AST
-              </button>
+              </Button>
             </div>
           </div>
         </Card>
       ))}
+
+      {/* Modal de estadísticas */}
+      {selectedPlayer && (
+        <StatsDialog 
+          player={selectedPlayer}
+          isOpen={!!selectedPlayer}
+          onClose={() => setSelectedPlayer(null)}
+        />
+      )}
     </div>
   );
 }
