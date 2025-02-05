@@ -22,7 +22,7 @@ export function Scoreboard({ players, showStats, setShowStats }: ScoreboardProps
   const awayScore = getTeamScore("away");
 
   return (
-    <Card className="p-8 bg-white shadow-lg flex-1 max-w-3xl">
+    <Card className="p-8 bg-white shadow-lg w-full">
       <div className="flex justify-between items-center">
         {/* Local Team */}
         <div className="text-center flex-1">
