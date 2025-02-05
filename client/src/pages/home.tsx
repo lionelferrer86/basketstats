@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Scoreboard } from "@/components/scoreboard";
 import { PlayerStats } from "@/components/player-stats";
@@ -8,9 +9,10 @@ import { TeamSettings } from "@/components/team-settings";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { useQuery } from "@tanstack/react-query";
 import type { Player } from "@shared/schema";
+import { Settings } from "lucide-react";
 
 export default function Home() {
-  const [selectedTeam, setSelectedTeam] = useState<"home" | "away">("home");
+  const [showTeamSettings, setShowTeamSettings] = useState(false);
   const { teamNames } = useTeamNames();
 
   const { data: players = [] } = useQuery<Player[]>({ 
@@ -18,48 +20,50 @@ export default function Home() {
     refetchInterval: 1000 // Add polling every second
   });
 
-  // Filtrar jugadores por equipo seleccionado
-  const teamPlayers = players.filter(p => p.team === selectedTeam);
+  const homePlayers = players.filter(p => p.team === "home");
+  const awayPlayers = players.filter(p => p.team === "away");
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] text-[#333333]">
       <div className="container mx-auto px-4 py-8">
-        <Scoreboard players={players} />
+        <div className="flex justify-between items-center mb-8">
+          <Scoreboard players={players} />
+          <Button 
+            onClick={() => setShowTeamSettings(true)}
+            className="flex items-center gap-2"
+          >
+            <Settings className="h-4 w-4" />
+            Configurar Equipos
+          </Button>
+        </div>
 
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Teams Section - Two Columns */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+          {/* Home Team Column */}
           <div className="space-y-6">
-            <div className="flex gap-4">
-              <button
-                className={`px-4 py-2 rounded ${
-                  selectedTeam === "home" 
-                    ? "bg-[#C9082A] text-white" 
-                    : "bg-white"
-                } hover:opacity-90 transition-colors`}
-                onClick={() => setSelectedTeam("home")}
-              >
-                {teamNames.home}
-              </button>
-              <button
-                className={`px-4 py-2 rounded ${
-                  selectedTeam === "away" 
-                    ? "bg-[#17408B] text-white" 
-                    : "bg-white"
-                } hover:opacity-90 transition-colors`}
-                onClick={() => setSelectedTeam("away")}
-              >
-                {teamNames.away}
-              </button>
-            </div>
-            <PlayerStats players={teamPlayers} />
-            <AddPlayerForm currentTeam={selectedTeam} />
+            <h2 className="text-2xl font-bold text-[#C9082A]">{teamNames.home}</h2>
+            <PlayerStats players={homePlayers} />
+            <AddPlayerForm currentTeam="home" />
           </div>
 
+          {/* Away Team Column */}
           <div className="space-y-6">
-            <TeamSettings />
-            <VoiceControl />
-            <EventList />
+            <h2 className="text-2xl font-bold text-[#17408B]">{teamNames.away}</h2>
+            <PlayerStats players={awayPlayers} />
+            <AddPlayerForm currentTeam="away" />
           </div>
         </div>
+
+        {/* Controls and Events Section */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <VoiceControl />
+          <EventList />
+        </div>
+
+        {/* Team Settings Modal */}
+        {showTeamSettings && (
+          <TeamSettings onClose={() => setShowTeamSettings(false)} />
+        )}
       </div>
     </div>
   );

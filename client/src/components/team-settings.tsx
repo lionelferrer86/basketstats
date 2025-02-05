@@ -1,9 +1,19 @@
-import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useTeamNames } from "@/contexts/TeamContext";
 
-export function TeamSettings() {
+interface TeamSettingsProps {
+  onClose: () => void;
+}
+
+export function TeamSettings({ onClose }: TeamSettingsProps) {
   const { teamNames, setTeamNames } = useTeamNames();
   const [homeTeam, setHomeTeam] = useState(teamNames.home);
   const [awayTeam, setAwayTeam] = useState(teamNames.away);
@@ -14,45 +24,54 @@ export function TeamSettings() {
       home: homeTeam || 'Local',
       away: awayTeam || 'Visitante'
     });
+    onClose();
   };
 
   return (
-    <Card className="p-4">
-      <h2 className="text-xl font-bold mb-4">Configuración de Equipos</h2>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium mb-1">
-            Nombre Equipo Local
-          </label>
-          <Input
-            type="text"
-            value={homeTeam}
-            onChange={(e) => setHomeTeam(e.target.value)}
-            placeholder="Local"
-            className="w-full"
-          />
-        </div>
+    <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Configuración de Equipos</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                Nombre Equipo Local
+              </label>
+              <Input
+                type="text"
+                value={homeTeam}
+                onChange={(e) => setHomeTeam(e.target.value)}
+                placeholder="Local"
+                className="w-full"
+              />
+            </div>
 
-        <div>
-          <label className="block text-sm font-medium mb-1">
-            Nombre Equipo Visitante
-          </label>
-          <Input
-            type="text"
-            value={awayTeam}
-            onChange={(e) => setAwayTeam(e.target.value)}
-            placeholder="Visitante"
-            className="w-full"
-          />
-        </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                Nombre Equipo Visitante
+              </label>
+              <Input
+                type="text"
+                value={awayTeam}
+                onChange={(e) => setAwayTeam(e.target.value)}
+                placeholder="Visitante"
+                className="w-full"
+              />
+            </div>
+          </div>
 
-        <button
-          type="submit"
-          className="w-full px-4 py-2 bg-gray-800 text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold"
-        >
-          Guardar Cambios
-        </button>
-      </form>
-    </Card>
+          <div className="flex justify-end space-x-2">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit">
+              Guardar Cambios
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
