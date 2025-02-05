@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTeamNames } from "@/contexts/TeamContext";
 import type { Player } from "@shared/schema";
 
@@ -21,13 +22,7 @@ interface TeamStatsDialogProps {
   players: Player[];
 }
 
-interface TeamTableProps {
-  players: Player[];
-  teamName: string;
-  teamColor: string;
-}
-
-function TeamTable({ players, teamName, teamColor }: TeamTableProps) {
+function TeamTable({ players }: { players: Player[] }) {
   // Calcular totales
   const totals = players.reduce(
     (acc, player) => ({
@@ -41,50 +36,46 @@ function TeamTable({ players, teamName, teamColor }: TeamTableProps) {
   );
 
   return (
-    <div className="space-y-2">
-      <h3 className={`text-xl font-bold ${teamColor}`}>{teamName}</h3>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Jugador</TableHead>
-            <TableHead className="text-right">Puntos</TableHead>
-            <TableHead className="text-right">Tiros 2P</TableHead>
-            <TableHead className="text-right">Tiros 3P</TableHead>
-            <TableHead className="text-right">Rebotes</TableHead>
-            <TableHead className="text-right">Asistencias</TableHead>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Jugador</TableHead>
+          <TableHead className="text-right">Puntos</TableHead>
+          <TableHead className="text-right">Tiros 2P</TableHead>
+          <TableHead className="text-right">Tiros 3P</TableHead>
+          <TableHead className="text-right">Rebotes</TableHead>
+          <TableHead className="text-right">Asistencias</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {players.map((player) => (
+          <TableRow key={player.id}>
+            <TableCell className="font-medium">
+              #{player.number} {player.name}
+            </TableCell>
+            <TableCell className="text-right">{player.points}</TableCell>
+            <TableCell className="text-right">{player.twoPointShots}</TableCell>
+            <TableCell className="text-right">{player.threePointShots}</TableCell>
+            <TableCell className="text-right">{player.rebounds}</TableCell>
+            <TableCell className="text-right">{player.assists}</TableCell>
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {players.map((player) => (
-            <TableRow key={player.id}>
-              <TableCell className="font-medium">
-                #{player.number} {player.name}
-              </TableCell>
-              <TableCell className="text-right">{player.points}</TableCell>
-              <TableCell className="text-right">{player.twoPointShots}</TableCell>
-              <TableCell className="text-right">{player.threePointShots}</TableCell>
-              <TableCell className="text-right">{player.rebounds}</TableCell>
-              <TableCell className="text-right">{player.assists}</TableCell>
-            </TableRow>
-          ))}
-          {/* Fila de totales */}
-          <TableRow className="font-bold">
-            <TableCell>TOTAL EQUIPO</TableCell>
-            <TableCell className="text-right">{totals.points}</TableCell>
-            <TableCell className="text-right">{totals.twoPointShots}</TableCell>
-            <TableCell className="text-right">{totals.threePointShots}</TableCell>
-            <TableCell className="text-right">{totals.rebounds}</TableCell>
-            <TableCell className="text-right">{totals.assists}</TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+        {/* Fila de totales */}
+        <TableRow className="font-bold">
+          <TableCell>TOTAL EQUIPO</TableCell>
+          <TableCell className="text-right">{totals.points}</TableCell>
+          <TableCell className="text-right">{totals.twoPointShots}</TableCell>
+          <TableCell className="text-right">{totals.threePointShots}</TableCell>
+          <TableCell className="text-right">{totals.rebounds}</TableCell>
+          <TableCell className="text-right">{totals.assists}</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
   );
 }
 
 export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogProps) {
   const { teamNames } = useTeamNames();
-
   const homePlayers = players.filter(p => p.team === "home");
   const awayPlayers = players.filter(p => p.team === "away");
 
@@ -94,18 +85,32 @@ export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogPro
         <DialogHeader>
           <DialogTitle>Estadísticas por Equipo</DialogTitle>
         </DialogHeader>
-        <div className="space-y-6">
-          <TeamTable 
-            players={homePlayers} 
-            teamName={teamNames.home}
-            teamColor="text-[#C9082A]"
-          />
-          <TeamTable 
-            players={awayPlayers} 
-            teamName={teamNames.away}
-            teamColor="text-[#17408B]"
-          />
-        </div>
+
+        <Tabs defaultValue="home" className="w-full">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger 
+              value="home"
+              className="data-[state=active]:bg-[#C9082A] data-[state=active]:text-white"
+            >
+              {teamNames.home}
+            </TabsTrigger>
+            <TabsTrigger 
+              value="away"
+              className="data-[state=active]:bg-[#17408B] data-[state=active]:text-white"
+            >
+              {teamNames.away}
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="home" className="mt-4">
+            <TeamTable players={homePlayers} />
+          </TabsContent>
+
+          <TabsContent value="away" className="mt-4">
+            <TeamTable players={awayPlayers} />
+          </TabsContent>
+        </Tabs>
+
       </DialogContent>
     </Dialog>
   );
