@@ -141,7 +141,7 @@ export function VoiceControl() {
   };
 
   return (
-    <Card className="p-4 w-full max-w-sm">
+    <Card className="p-4">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold">Control de Voz</h2>
         <button
