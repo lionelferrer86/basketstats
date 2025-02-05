@@ -100,38 +100,17 @@ export class MemStorage implements IStorage {
   }
 
   async addEvent(insertEvent: InsertEvent): Promise<GameEvent> {
-    const player = await this.getPlayer(insertEvent.playerId, insertEvent.team);
-    if (!player) {
-      const teamMsg = insertEvent.team ? ` del equipo ${this.getTeamName(insertEvent.team)}` : '';
-      throw new Error(`No existe el jugador ${insertEvent.playerId}${teamMsg}`);
-    }
-
     const id = this.eventId++;
-
-    let eventDescription = '';
-    const teamName = this.getTeamName(player.team);
-
-    if (insertEvent.points) {
-      eventDescription = `${teamName}: ${player.name} anotó ${insertEvent.points} puntos`;
-      const isTwoPointer = insertEvent.points === 2;
-      const isThreePointer = insertEvent.points === 3;
-      await this.updatePlayerStats(player.id, insertEvent.points, undefined, undefined, isTwoPointer, isThreePointer);
-    } else if (insertEvent.eventType.toLowerCase().includes('rebote')) {
-      eventDescription = `${teamName}: ${player.name} capturó un rebote`;
-      await this.updatePlayerStats(player.id, undefined, 1);
-    } else if (insertEvent.eventType.toLowerCase().includes('asistencia')) {
-      eventDescription = `${teamName}: ${player.name} dio una asistencia`;
-      await this.updatePlayerStats(player.id, undefined, undefined, 1);
-    }
 
     const event: GameEvent = {
       id,
-      playerId: player.id,
-      team: player.team,
-      eventType: eventDescription,
+      playerId: insertEvent.playerId,
+      team: insertEvent.team,
+      eventType: insertEvent.eventType,
       points: insertEvent.points,
       timestamp: new Date(),
     };
+
     this.events.set(id, event);
     return event;
   }
