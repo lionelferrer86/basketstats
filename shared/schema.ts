@@ -12,6 +12,7 @@ export const players = pgTable("players", {
   threePointShots: integer("three_point_shots").default(0).notNull(),
   rebounds: integer("rebounds").default(0).notNull(),
   assists: integer("assists").default(0).notNull(),
+  fouls: integer("fouls").default(0).notNull(), // Agregado campo de faltas
 });
 
 export const gameEvents = pgTable("game_events", {
@@ -29,7 +30,8 @@ export const insertPlayerSchema = createInsertSchema(players).omit({
   twoPointShots: true,
   threePointShots: true,
   rebounds: true,
-  assists: true
+  assists: true,
+  fouls: true
 });
 
 export const insertEventSchema = createInsertSchema(gameEvents).omit({

@@ -10,7 +10,8 @@ export interface IStorage {
     rebounds?: number, 
     assists?: number, 
     isTwoPointer?: boolean, 
-    isThreePointer?: boolean
+    isThreePointer?: boolean,
+    fouls?: number
   ): Promise<Player>;
   getEvents(): Promise<GameEvent[]>;
   addEvent(event: InsertEvent): Promise<GameEvent>;
@@ -57,6 +58,7 @@ export class MemStorage implements IStorage {
       threePointShots: 0,
       rebounds: 0,
       assists: 0,
+      fouls: 0,
       ...insertPlayer,
     };
 
@@ -76,7 +78,8 @@ export class MemStorage implements IStorage {
     rebounds?: number,
     assists?: number,
     isTwoPointer?: boolean,
-    isThreePointer?: boolean
+    isThreePointer?: boolean,
+    fouls?: number
   ): Promise<Player> {
     const player = Array.from(this.players.values()).find(p => p.id === playerId);
     if (!player) throw new Error(`Jugador ${playerId} no encontrado`);
@@ -89,6 +92,7 @@ export class MemStorage implements IStorage {
       assists: assists !== undefined ? player.assists + assists : player.assists,
       twoPointShots: isTwoPointer ? player.twoPointShots + 1 : player.twoPointShots,
       threePointShots: isThreePointer ? player.threePointShots + 1 : player.threePointShots,
+      fouls: fouls !== undefined ? player.fouls + fouls : player.fouls,
     };
 
     this.players.set(key, updatedPlayer);
@@ -100,7 +104,6 @@ export class MemStorage implements IStorage {
   }
 
   async addEvent(insertEvent: InsertEvent): Promise<GameEvent> {
-    // Buscar el jugador primero
     const player = await this.getPlayer(insertEvent.playerId, insertEvent.team);
     if (!player) {
       const teamMsg = insertEvent.team ? ` del equipo ${this.getTeamName(insertEvent.team)}` : '';
@@ -124,6 +127,9 @@ export class MemStorage implements IStorage {
     } else if (insertEvent.eventType.toLowerCase().includes('asistencia')) {
       eventType += 'dio una asistencia';
       await this.updatePlayerStats(player.id, undefined, undefined, 1);
+    } else if (insertEvent.eventType.toLowerCase().includes('falta')) {
+      eventType += 'cometió una falta';
+      await this.updatePlayerStats(player.id, undefined, undefined, undefined, false, false, 1);
     } else {
       eventType += insertEvent.eventType;
     }

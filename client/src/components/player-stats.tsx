@@ -43,7 +43,7 @@ function StatsDialog({ player, isOpen, onClose }: {
               <div className="text-sm text-gray-500">Tiros de 3pts</div>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             <div className="text-center">
               <div className="text-xl font-bold">{player.rebounds}</div>
               <div className="text-sm text-gray-500">Rebotes</div>
@@ -51,6 +51,10 @@ function StatsDialog({ player, isOpen, onClose }: {
             <div className="text-center">
               <div className="text-xl font-bold">{player.assists}</div>
               <div className="text-sm text-gray-500">Asistencias</div>
+            </div>
+            <div className="text-center">
+              <div className="text-xl font-bold">{player.fouls}</div>
+              <div className="text-sm text-gray-500">Faltas</div>
             </div>
           </div>
         </div>
@@ -110,7 +114,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
 
   const handleAction = async (
     player: Player,
-    action: { points?: number; rebounds?: number; assists?: number }
+    action: { points?: number; rebounds?: number; assists?: number; eventType?: string }
   ) => {
     try {
       let eventType = '';
@@ -120,6 +124,8 @@ export function PlayerStats({ players }: PlayerStatsProps) {
         eventType = "Capturó un rebote";
       } else if (action.assists) {
         eventType = "Dio una asistencia";
+      } else if (action.eventType) {
+        eventType = action.eventType;
       }
 
       await addEvent.mutateAsync({
@@ -182,6 +188,13 @@ export function PlayerStats({ players }: PlayerStatsProps) {
                 className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
               >
                 AST
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => handleAction(player, { eventType: "falta" })}
+                className="bg-[#FF6B6B] hover:bg-opacity-90 h-7 px-2 flex-1"
+              >
+                FALTA
               </Button>
             </div>
           </div>

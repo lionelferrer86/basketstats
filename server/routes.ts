@@ -21,7 +21,7 @@ async function interpretVoiceCommand(command: string, teamNames: { home: string;
           Analiza el comando y extrae:
           1. El número del jugador
           2. El equipo del jugador (home/away)
-          3. El tipo de acción (puntos, rebote o asistencia)
+          3. El tipo de acción (puntos, rebote, asistencia o falta)
           4. La cantidad de puntos (si es una anotación)
 
           REGLAS:
@@ -30,6 +30,7 @@ async function interpretVoiceCommand(command: string, teamNames: { home: string;
           - Si no especifica puntos en una canasta, asume 2 puntos
           - Si dice "rebote", "atrapó", "capturó" o similar, es una acción de rebote
           - Si dice "asistencia", "pase", "asiste" o similar, es una acción de asistencia
+          - Si dice "falta", "foul" o similar, es una acción de falta
           - El número del jugador puede aparecer como "número X", "el X", "#X", "jugador X" o solo "X"
           - Extrae el número del jugador incluso si está escrito con palabras
           - El equipo debe ser reconocido con las siguientes palabras clave:
@@ -41,6 +42,7 @@ async function interpretVoiceCommand(command: string, teamNames: { home: string;
           EJEMPLOS:
           "tres puntos para el 22 de ${teamNames.home}" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
           "${teamNames.away} 5 hace una canasta" -> { "playerId": 5, "team": "away", "eventType": "Anotación de 2 puntos", "points": 2 }
+          "falta del 22 de ${teamNames.home}" -> { "playerId": 22, "team": "home", "eventType": "falta" }
           "rebote para el 22 de ${teamNames.home}" -> { "playerId": 22, "team": "home", "eventType": "Capturó un rebote", "rebounds": 1 }
           "el 11 de ${teamNames.home} anota tres puntos" -> { "playerId": 11, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
           "asistencia del número once de ${teamNames.away}" -> { "playerId": 11, "team": "away", "eventType": "Dio una asistencia", "assists": 1 }
