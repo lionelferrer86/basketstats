@@ -38,11 +38,11 @@ export function EventList() {
   );
 
   return (
-    <Card className="h-full">
+    <Card className="h-auto">
       <div className="p-4 border-b">
         <h2 className="text-xl font-bold">Eventos del Juego</h2>
       </div>
-      <div className="p-2 max-h-[400px] overflow-y-auto">
+      <div className="p-2 overflow-y-auto" style={{ maxHeight: 'min(400px, max-content)' }}>
         <AnimatePresence mode="popLayout" initial={false}>
           {sortedEvents.map(event => (
             <motion.div 
