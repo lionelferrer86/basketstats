@@ -10,14 +10,17 @@ export function VoiceControl() {
   const [isListening, setIsListening] = useState(false);
   const [recognition, setRecognition] = useState<any>(null);
   const { toast } = useToast();
-  const { teamNames } = useTeamNames();
+  const { teamNames, selectedTeams } = useTeamNames();
 
   const addEvent = useMutation({
     mutationFn: async (event: { playerId: number; eventType: string; points?: number; rebounds?: number; assists?: number }) => {
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(event),
+        body: JSON.stringify({
+          ...event,
+          team: event.team || selectedTeams.home?.toString()
+        }),
       });
       if (!res.ok) {
         const error = await res.json();

@@ -13,15 +13,15 @@ import { Settings, BarChart2 } from "lucide-react";
 export default function Home() {
   const [showTeamSettings, setShowTeamSettings] = useState(false);
   const [showStats, setShowStats] = useState(false);
-  const { teamNames } = useTeamNames();
+  const { teamNames, selectedTeams } = useTeamNames();
 
   const { data: players = [] } = useQuery<Player[]>({ 
     queryKey: ["/api/players"],
     refetchInterval: 1000
   });
 
-  const homePlayers = players.filter(p => p.team === "home");
-  const awayPlayers = players.filter(p => p.team === "away");
+  const homePlayers = players.filter(p => p.team === selectedTeams.home?.toString());
+  const awayPlayers = players.filter(p => p.team === selectedTeams.away?.toString());
 
   const hasPlayers = homePlayers.length > 0 || awayPlayers.length > 0;
 
