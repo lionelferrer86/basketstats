@@ -148,8 +148,6 @@ export default function GamesPage() {
         home: homeTeamData.id,
         away: awayTeamData.id
       });
-
-      navigate("/");
     } catch (error) {
       // El manejo de errores ya está en la mutación
     }
@@ -170,8 +168,6 @@ export default function GamesPage() {
       home: homeTeamData.id,
       away: awayTeamData.id
     });
-
-    // No necesitamos navigate("/") aquí porque ya estamos en la página principal
   };
 
   if (teams.length < 2) {
