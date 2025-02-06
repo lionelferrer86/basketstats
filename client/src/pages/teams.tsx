@@ -130,67 +130,11 @@ export default function TeamsPage() {
       <div className="container mx-auto px-4 py-8">
         <h1 className="text-2xl font-bold mb-6">Administración de Equipos</h1>
 
-        {/* Selector de equipos para el juego */}
-        {teams.length >= 2 && (
-          <Card className="p-6 mb-8">
-            <h2 className="text-xl font-bold mb-4">Comenzar Juego</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">
-                  Equipo Local
-                </label>
-                <Select
-                  value={homeTeam}
-                  onValueChange={setHomeTeam}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecciona el equipo local" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {teams.map((team) => (
-                      <SelectItem key={team.id} value={team.id.toString()}>
-                        {team.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">
-                  Equipo Visitante
-                </label>
-                <Select
-                  value={awayTeam}
-                  onValueChange={setAwayTeam}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecciona el equipo visitante" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {teams.map((team) => (
-                      <SelectItem key={team.id} value={team.id.toString()}>
-                        {team.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <Button 
-              onClick={handleStartGame}
-              className="w-full"
-              disabled={!homeTeam || !awayTeam}
-            >
-              <PlayCircle className="w-4 h-4 mr-2" />
-              Comenzar Juego
-            </Button>
-          </Card>
-        )}
-
-        {/* Formulario para crear equipo */}
-        <Card className="p-6 mb-8">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+          {/* Formulario para crear equipo */}
+          <Card className="p-6">
+            <h2 className="text-xl font-bold mb-4">Crear Nuevo Equipo</h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">
                   Nombre del Equipo
@@ -214,13 +158,76 @@ export default function TeamsPage() {
                   className="w-full h-10"
                 />
               </div>
-            </div>
-            <Button type="submit" className="w-full">
-              <Plus className="w-4 h-4 mr-2" />
-              Crear Equipo
-            </Button>
-          </form>
-        </Card>
+              <Button type="submit" className="w-full">
+                <Plus className="w-4 h-4 mr-2" />
+                Crear Equipo
+              </Button>
+            </form>
+          </Card>
+
+          {/* Selector de equipos para el juego */}
+          <Card className="p-6">
+            <h2 className="text-xl font-bold mb-4">Comenzar Juego</h2>
+            {teams.length >= 2 ? (
+              <>
+                <div className="space-y-4 mb-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-1">
+                      Equipo Local
+                    </label>
+                    <Select
+                      value={homeTeam}
+                      onValueChange={setHomeTeam}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecciona el equipo local" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {teams.map((team) => (
+                          <SelectItem key={team.id} value={team.id.toString()}>
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1">
+                      Equipo Visitante
+                    </label>
+                    <Select
+                      value={awayTeam}
+                      onValueChange={setAwayTeam}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecciona el equipo visitante" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {teams.map((team) => (
+                          <SelectItem key={team.id} value={team.id.toString()}>
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <Button 
+                  onClick={handleStartGame}
+                  className="w-full"
+                  disabled={!homeTeam || !awayTeam}
+                >
+                  <PlayCircle className="w-4 h-4 mr-2" />
+                  Comenzar Juego
+                </Button>
+              </>
+            ) : (
+              <div className="text-center text-gray-500">
+                Necesitas crear al menos dos equipos para poder comenzar un juego
+              </div>
+            )}
+          </Card>
+        </div>
 
         {/* Lista de equipos */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
