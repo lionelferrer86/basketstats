@@ -4,10 +4,9 @@ import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { Team, Game } from "@shared/schema";
-import { PlayCircle, Clock, CheckCircle, Eye } from "lucide-react";
+import { PlayCircle, Clock, CheckCircle, Eye, Users } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -138,10 +137,8 @@ export default function GamesPage() {
     if (!homeTeamData || !awayTeamData) return;
 
     try {
-      // Primero actualizar el estado del juego
       await updateGameStatus.mutateAsync({ gameId, status: "in_progress" });
 
-      // Luego configurar el contexto y navegar
       setTeamNames({
         home: homeTeamData.name,
         away: awayTeamData.name
@@ -176,6 +173,30 @@ export default function GamesPage() {
 
     navigate("/");
   };
+
+  if (teams.length < 2) {
+    return (
+      <div className="min-h-screen bg-[#F4F4F4] text-[#333333]">
+        <div className="container mx-auto px-4 py-8">
+          <div className="text-center max-w-2xl mx-auto">
+            <h1 className="text-2xl font-bold mb-4">¡Bienvenido al Gestor de Partidos!</h1>
+            <p className="text-gray-600 mb-8">
+              Para comenzar a registrar partidos, necesitas tener al menos dos equipos creados. 
+              Dirígete a la sección de administración de equipos para crear tus equipos.
+            </p>
+            <Button 
+              onClick={() => navigate("/teams")}
+              size="lg"
+              className="flex items-center gap-2"
+            >
+              <Users className="w-5 h-5" />
+              Ir a Administrar Equipos
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] text-[#333333]">

@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Users, BarChart2, Trophy } from "lucide-react";
+import { Users, Trophy } from "lucide-react";
 
 export function NavBar() {
   const [location] = useLocation();
@@ -9,9 +9,9 @@ export function NavBar() {
     <div className="bg-white shadow-md py-2">
       <div className="container mx-auto px-4 flex justify-between items-center">
         <div className="flex gap-4">
-          <Link href="/games">
+          <Link href="/">
             <Button
-              variant={location === "/games" ? "default" : "outline"}
+              variant={location === "/" ? "default" : "outline"}
               className="flex items-center gap-2"
             >
               <Trophy className="h-4 w-4" />
