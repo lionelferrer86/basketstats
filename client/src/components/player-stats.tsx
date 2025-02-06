@@ -10,9 +10,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import type { Player } from "@shared/schema";
+import type { Player, Game } from "@shared/schema";
+import { useTeamNames } from "@/contexts/TeamContext";
 
 interface PlayerStatsProps {
   players: Player[];
@@ -68,6 +69,19 @@ export function PlayerStats({ players }: PlayerStatsProps) {
   const { toast } = useToast();
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const MAX_FOULS = 5;
+  const { selectedTeams } = useTeamNames();
+
+  // Get active game
+  const { data: games = [] } = useQuery<Game[]>({
+    queryKey: ["/api/games"],
+  });
+
+  // Find active game based on selected teams
+  const activeGame = games.find(
+    g => 
+      (g.homeTeamId === selectedTeams.home && g.awayTeamId === selectedTeams.away) &&
+      g.status !== "finished"
+  );
 
   const addEvent = useMutation({
     mutationFn: async ({
@@ -83,16 +97,21 @@ export function PlayerStats({ players }: PlayerStatsProps) {
       rebounds?: number;
       assists?: number;
     }) => {
+      if (!activeGame) {
+        throw new Error("No hay un juego activo");
+      }
+
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          playerId: player.number,
+          playerId: player.id,
           team: player.team,
           eventType,
           points,
           rebounds,
-          assists
+          assists,
+          gameId: activeGame.id
         }),
       });
       if (!res.ok) {
@@ -118,6 +137,16 @@ export function PlayerStats({ players }: PlayerStatsProps) {
     player: Player,
     action: { points?: number; rebounds?: number; assists?: number; eventType?: string }
   ) => {
+    // Verificar si hay un juego activo
+    if (!activeGame) {
+      toast({
+        title: "No hay un juego activo",
+        description: "Inicia un juego desde la página de partidos",
+        variant: "destructive"
+      });
+      return;
+    }
+
     // Verificar si el jugador ya tiene 5 faltas
     if (action.eventType === "falta" && player.fouls >= MAX_FOULS) {
       toast({
