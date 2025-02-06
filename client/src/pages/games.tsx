@@ -171,7 +171,7 @@ export default function GamesPage() {
       away: awayTeamData.id
     });
 
-    navigate("/");
+    // No necesitamos navigate("/") aquí porque ya estamos en la página principal
   };
 
   if (teams.length < 2) {
