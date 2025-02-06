@@ -1,0 +1,138 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import type { Team } from "@shared/schema";
+import { Plus, Trash2 } from "lucide-react";
+
+export default function TeamsPage() {
+  const [newTeamName, setNewTeamName] = useState("");
+  const [newTeamColor, setNewTeamColor] = useState("#000000");
+  const { toast } = useToast();
+
+  const { data: teams = [] } = useQuery<Team[]>({
+    queryKey: ["/api/teams"],
+  });
+
+  const createTeam = useMutation({
+    mutationFn: async (team: { name: string; color: string }) => {
+      const res = await fetch("/api/teams", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(team),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/teams"] });
+      setNewTeamName("");
+      setNewTeamColor("#000000");
+      toast({ title: "Equipo creado correctamente" });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al crear el equipo",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTeamName || !newTeamColor) {
+      toast({
+        title: "Por favor completa todos los campos",
+        variant: "destructive",
+      });
+      return;
+    }
+    createTeam.mutate({
+      name: newTeamName,
+      color: newTeamColor,
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F4F4F4] text-[#333333]">
+      <div className="container mx-auto px-4 py-8">
+        <h1 className="text-2xl font-bold mb-6">Administración de Equipos</h1>
+
+        {/* Formulario para crear equipo */}
+        <Card className="p-6 mb-8">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">
+                  Nombre del Equipo
+                </label>
+                <Input
+                  type="text"
+                  value={newTeamName}
+                  onChange={(e) => setNewTeamName(e.target.value)}
+                  placeholder="Nombre del equipo"
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">
+                  Color del Equipo
+                </label>
+                <Input
+                  type="color"
+                  value={newTeamColor}
+                  onChange={(e) => setNewTeamColor(e.target.value)}
+                  className="w-full h-10"
+                />
+              </div>
+            </div>
+            <Button type="submit" className="w-full">
+              <Plus className="w-4 h-4 mr-2" />
+              Crear Equipo
+            </Button>
+          </form>
+        </Card>
+
+        {/* Lista de equipos */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {teams.map((team) => (
+            <Card
+              key={team.id}
+              className="p-4 flex items-center justify-between"
+              style={{ borderLeft: `4px solid ${team.color}` }}
+            >
+              <div className="flex items-center gap-2">
+                <div
+                  className="w-4 h-4 rounded-full"
+                  style={{ backgroundColor: team.color }}
+                />
+                <span className="font-medium">{team.name}</span>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="hover:bg-red-100 hover:text-red-600"
+                onClick={() => {
+                  // TODO: Implementar eliminación de equipo
+                  toast({
+                    title: "Próximamente",
+                    description: "La eliminación de equipos estará disponible pronto",
+                  });
+                }}
+              >
+                <Trash2 className="w-4 h-4" />
+              </Button>
+            </Card>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertPlayerSchema, insertEventSchema } from "@shared/schema";
+import { insertPlayerSchema, insertEventSchema, insertTeamSchema } from "@shared/schema";
 import OpenAI from "openai";
 
 const openai = new OpenAI({
@@ -177,6 +177,28 @@ export function registerRoutes(app: Express): Server {
       console.error("Error en /api/interpret-command:", error);
       res.status(500).json({ 
         message: error.message || "Error al procesar el comando" 
+      });
+    }
+  });
+
+  app.get("/api/teams", async (_req, res) => {
+    const teams = await storage.getTeams();
+    res.json(teams);
+  });
+
+  app.post("/api/teams", async (req, res) => {
+    const result = insertTeamSchema.safeParse(req.body);
+    if (!result.success) {
+      res.status(400).json({ message: "Invalid team data" });
+      return;
+    }
+
+    try {
+      const team = await storage.addTeam(result.data);
+      res.json(team);
+    } catch (error: any) {
+      res.status(500).json({ 
+        message: error.message || "Error al añadir equipo" 
       });
     }
   });

@@ -2,6 +2,13 @@ import { pgTable, text, serial, integer, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+export const teams = pgTable("teams", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  color: text("color").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull()
+});
+
 export const players = pgTable("players", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
@@ -12,7 +19,7 @@ export const players = pgTable("players", {
   threePointShots: integer("three_point_shots").default(0).notNull(),
   rebounds: integer("rebounds").default(0).notNull(),
   assists: integer("assists").default(0).notNull(),
-  fouls: integer("fouls").default(0).notNull(), // Agregado campo de faltas
+  fouls: integer("fouls").default(0).notNull(),
 });
 
 export const gameEvents = pgTable("game_events", {
@@ -22,6 +29,11 @@ export const gameEvents = pgTable("game_events", {
   eventType: text("event_type").notNull(),
   points: integer("points").default(0),
   timestamp: timestamp("timestamp").defaultNow().notNull()
+});
+
+export const insertTeamSchema = createInsertSchema(teams).omit({
+  id: true,
+  createdAt: true
 });
 
 export const insertPlayerSchema = createInsertSchema(players).omit({
@@ -39,7 +51,9 @@ export const insertEventSchema = createInsertSchema(gameEvents).omit({
   timestamp: true
 });
 
+export type InsertTeam = z.infer<typeof insertTeamSchema>;
 export type InsertPlayer = z.infer<typeof insertPlayerSchema>;
 export type InsertEvent = z.infer<typeof insertEventSchema>;
+export type Team = typeof teams.$inferSelect;
 export type Player = typeof players.$inferSelect;
 export type GameEvent = typeof gameEvents.$inferSelect;

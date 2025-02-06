@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
+import { Link } from "wouter";
 import { Scoreboard } from "@/components/scoreboard";
 import { PlayerStats } from "@/components/player-stats";
 import { EventList } from "@/components/event-list";
@@ -8,7 +9,7 @@ import { TeamSettings } from "@/components/team-settings";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { useQuery } from "@tanstack/react-query";
 import type { Player } from "@shared/schema";
-import { Settings, BarChart2 } from "lucide-react";
+import { Settings, BarChart2, Users } from "lucide-react";
 
 export default function Home() {
   const [showTeamSettings, setShowTeamSettings] = useState(false);
@@ -29,25 +30,36 @@ export default function Home() {
     <div className="min-h-screen bg-[#F4F4F4] text-[#333333]">
       {/* Top Bar */}
       <div className="bg-white shadow-md py-2">
-        <div className="container mx-auto px-4 flex justify-end gap-2">
-          <Button
-            variant="outline"
-            onClick={() => setShowTeamSettings(true)}
-            className="flex items-center gap-2"
-          >
-            <Settings className="h-4 w-4" />
-            Configurar Equipos
-          </Button>
-          {hasPlayers && (
+        <div className="container mx-auto px-4 flex justify-between gap-2">
+          <Link href="/teams">
             <Button
               variant="outline"
-              onClick={() => setShowStats(true)}
               className="flex items-center gap-2"
             >
-              <BarChart2 className="h-4 w-4" />
-              Ver Estadísticas
+              <Users className="h-4 w-4" />
+              Administrar Equipos
             </Button>
-          )}
+          </Link>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setShowTeamSettings(true)}
+              className="flex items-center gap-2"
+            >
+              <Settings className="h-4 w-4" />
+              Configurar Equipos
+            </Button>
+            {hasPlayers && (
+              <Button
+                variant="outline"
+                onClick={() => setShowStats(true)}
+                className="flex items-center gap-2"
+              >
+                <BarChart2 className="h-4 w-4" />
+                Ver Estadísticas
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 

@@ -1,31 +1,49 @@
 import { type Player, type InsertPlayer, type GameEvent, type InsertEvent } from "@shared/schema";
 
+interface Team {
+  id: number;
+  name: string;
+  createdAt: Date;
+  // Add other team properties as needed
+}
+
+interface InsertTeam {
+  name: string;
+  // Add other team properties as needed
+}
+
 export interface IStorage {
   getPlayers(): Promise<Player[]>;
   getPlayer(id: number, team?: string): Promise<Player | undefined>;
   addPlayer(player: InsertPlayer): Promise<Player>;
   updatePlayerStats(
-    playerId: number, 
-    points?: number, 
-    rebounds?: number, 
-    assists?: number, 
-    isTwoPointer?: boolean, 
+    playerId: number,
+    points?: number,
+    rebounds?: number,
+    assists?: number,
+    isTwoPointer?: boolean,
     isThreePointer?: boolean,
     fouls?: number
   ): Promise<Player>;
   getEvents(): Promise<GameEvent[]>;
   addEvent(event: InsertEvent): Promise<GameEvent>;
+  getTeams(): Promise<Team[]>;
+  addTeam(team: InsertTeam): Promise<Team>;
 }
 
 export class MemStorage implements IStorage {
   private players: Map<string, Player>;
   private events: Map<number, GameEvent>;
+  private teams: Map<number, Team>;
   private eventId: number;
+  private teamId: number;
 
   constructor() {
     this.players = new Map();
     this.events = new Map();
+    this.teams = new Map();
     this.eventId = 1;
+    this.teamId = 1;
   }
 
   private getPlayerKey(number: number, team: string): string {
@@ -146,6 +164,20 @@ export class MemStorage implements IStorage {
 
     this.events.set(id, event);
     return event;
+  }
+
+  async getTeams(): Promise<Team[]> {
+    return Array.from(this.teams.values());
+  }
+
+  async addTeam(team: InsertTeam): Promise<Team> {
+    const newTeam: Team = {
+      id: this.teamId++,
+      ...team,
+      createdAt: new Date(),
+    };
+    this.teams.set(newTeam.id, newTeam);
+    return newTeam;
   }
 }
 
