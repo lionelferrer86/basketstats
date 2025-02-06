@@ -5,9 +5,16 @@ interface TeamNames {
   away: string;
 }
 
+interface SelectedTeams {
+  home?: number;
+  away?: number;
+}
+
 interface TeamContextType {
   teamNames: TeamNames;
   setTeamNames: (names: TeamNames) => void;
+  selectedTeams: SelectedTeams;
+  setSelectedTeams: (teams: SelectedTeams) => void;
 }
 
 const TeamContext = createContext<TeamContextType | undefined>(undefined);
@@ -18,8 +25,15 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     away: 'Visitante'
   });
 
+  const [selectedTeams, setSelectedTeams] = useState<SelectedTeams>({});
+
   return (
-    <TeamContext.Provider value={{ teamNames, setTeamNames }}>
+    <TeamContext.Provider value={{ 
+      teamNames, 
+      setTeamNames,
+      selectedTeams,
+      setSelectedTeams
+    }}>
       {children}
     </TeamContext.Provider>
   );
