@@ -16,12 +16,14 @@ import {
 } from "@/components/ui/select";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { useTeamNames } from "@/contexts/TeamContext";
 
 export default function GamesPage() {
   const [homeTeam, setHomeTeam] = useState<string>();
   const [awayTeam, setAwayTeam] = useState<string>();
   const { toast } = useToast();
   const [, navigate] = useLocation();
+  const { setTeamNames, setSelectedTeams } = useTeamNames();
 
   const { data: teams = [] } = useQuery<Team[]>({
     queryKey: ["/api/teams"],
@@ -101,7 +103,25 @@ export default function GamesPage() {
   };
 
   const handleStartGame = (gameId: number) => {
-    navigate(`/`);
+    const game = games.find(g => g.id === gameId);
+    if (!game) return;
+
+    const homeTeamData = teams.find(t => t.id === game.homeTeamId);
+    const awayTeamData = teams.find(t => t.id === game.awayTeamId);
+
+    if (!homeTeamData || !awayTeamData) return;
+
+    setTeamNames({
+      home: homeTeamData.name,
+      away: awayTeamData.name
+    });
+
+    setSelectedTeams({
+      home: homeTeamData.id,
+      away: awayTeamData.id
+    });
+
+    navigate("/");
   };
 
   return (
