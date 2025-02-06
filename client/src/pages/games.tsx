@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { Team, Game } from "@shared/schema";
 import { PlayCircle, Clock, CheckCircle } from "lucide-react";
@@ -61,6 +62,31 @@ export default function GamesPage() {
     },
   });
 
+  const updateGameStatus = useMutation({
+    mutationFn: async ({ gameId, status }: { gameId: number; status: string }) => {
+      const res = await fetch(`/api/games/${gameId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al actualizar el estado del juego",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleCreateGame = () => {
     if (!homeTeam || !awayTeam) {
       toast({
@@ -102,7 +128,7 @@ export default function GamesPage() {
     }
   };
 
-  const handleStartGame = (gameId: number) => {
+  const handleStartGame = async (gameId: number) => {
     const game = games.find(g => g.id === gameId);
     if (!game) return;
 
@@ -111,17 +137,25 @@ export default function GamesPage() {
 
     if (!homeTeamData || !awayTeamData) return;
 
-    setTeamNames({
-      home: homeTeamData.name,
-      away: awayTeamData.name
-    });
+    try {
+      // Primero actualizar el estado del juego
+      await updateGameStatus.mutateAsync({ gameId, status: "in_progress" });
 
-    setSelectedTeams({
-      home: homeTeamData.id,
-      away: awayTeamData.id
-    });
+      // Luego configurar el contexto y navegar
+      setTeamNames({
+        home: homeTeamData.name,
+        away: awayTeamData.name
+      });
 
-    navigate("/");
+      setSelectedTeams({
+        home: homeTeamData.id,
+        away: awayTeamData.id
+      });
+
+      navigate("/");
+    } catch (error) {
+      // El manejo de errores ya está en la mutación
+    }
   };
 
   return (

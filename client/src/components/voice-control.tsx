@@ -2,9 +2,10 @@ import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Mic, MicOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useTeamNames } from "@/contexts/TeamContext";
+import type { Game } from "@shared/schema";
 
 export function VoiceControl() {
   const [isListening, setIsListening] = useState(false);
@@ -12,14 +13,31 @@ export function VoiceControl() {
   const { toast } = useToast();
   const { teamNames, selectedTeams } = useTeamNames();
 
+  // Obtener el juego activo
+  const { data: games = [] } = useQuery<Game[]>({
+    queryKey: ["/api/games"],
+  });
+
+  // Encontrar el juego activo basado en los equipos seleccionados
+  const activeGame = games.find(
+    g => 
+      (g.homeTeamId === selectedTeams.home && g.awayTeamId === selectedTeams.away) &&
+      g.status !== "finished"
+  );
+
   const addEvent = useMutation({
-    mutationFn: async (event: { playerId: number; eventType: string; points?: number; rebounds?: number; assists?: number }) => {
+    mutationFn: async (event: { playerId: number; eventType: string; points?: number; rebounds?: number; assists?: number; team?: string }) => {
+      if (!activeGame) {
+        throw new Error("No hay un juego activo");
+      }
+
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...event,
-          team: event.team || selectedTeams.home?.toString()
+          team: event.team || selectedTeams.home?.toString(),
+          gameId: activeGame.id
         }),
       });
       if (!res.ok) {
@@ -125,6 +143,15 @@ export function VoiceControl() {
     if (!recognition) {
       toast({
         title: "El reconocimiento de voz no está soportado en este navegador",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (!activeGame) {
+      toast({
+        title: "No hay un juego activo",
+        description: "Inicia un juego desde la página de partidos",
         variant: "destructive"
       });
       return;
