@@ -11,11 +11,12 @@ interface ScoreboardProps {
 }
 
 export function Scoreboard({ players, showStats, setShowStats }: ScoreboardProps) {
-  const { teamNames } = useTeamNames();
+  const { teamNames, selectedTeams } = useTeamNames();
 
   const getTeamScore = (team: "home" | "away") => {
+    const teamId = team === "home" ? selectedTeams.home : selectedTeams.away;
     return players
-      .filter(p => p.team === team)
+      .filter(p => p.team === teamId?.toString())
       .reduce((sum, p) => sum + p.points, 0);
   };
 

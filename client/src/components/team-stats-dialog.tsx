@@ -79,9 +79,9 @@ function TeamTable({ players }: { players: Player[] }) {
 }
 
 export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogProps) {
-  const { teamNames } = useTeamNames();
-  const homePlayers = players.filter(p => p.team === "home");
-  const awayPlayers = players.filter(p => p.team === "away");
+  const { teamNames, selectedTeams } = useTeamNames();
+  const homePlayers = players.filter(p => p.team === selectedTeams.home?.toString());
+  const awayPlayers = players.filter(p => p.team === selectedTeams.away?.toString());
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
