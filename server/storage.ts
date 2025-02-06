@@ -139,10 +139,15 @@ export class MemStorage implements IStorage {
     }
 
     const id = this.eventId++;
-    const teamName = this.getTeamName(player.team);
+    const game = await this.getGame(insertEvent.gameId);
+    if (!game) throw new Error("Juego no encontrado");
+
+    // Determinar si el jugador es del equipo local o visitante
+    const isHome = player.team === game.homeTeamId.toString();
+    const teamType = isHome ? "Local" : "Visitante";
 
     // Formatear el mensaje del evento
-    let eventType = `${teamName}: ${player.name} `;
+    let eventType = `${teamType}: ${player.name} `;
     if (insertEvent.points) {
       eventType += `anotó ${insertEvent.points} puntos`;
       // Actualizar estadísticas del jugador y el marcador del juego
@@ -154,7 +159,6 @@ export class MemStorage implements IStorage {
       if (insertEvent.gameId) {
         const game = await this.getGame(insertEvent.gameId);
         if (game) {
-          const isHome = player.team === game.homeTeamId.toString();
           if (isHome) {
             await this.updateGameScore(game.id, game.homeScore + insertEvent.points, game.awayScore);
           } else {

@@ -5,12 +5,17 @@ import { es } from "date-fns/locale";
 import type { GameEvent } from "@shared/schema";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { motion, AnimatePresence } from "framer-motion";
+import { useParams } from "wouter";
 
 export function EventList() {
+  const { id: gameId } = useParams();
   const { data: events = [] } = useQuery<GameEvent[]>({
     queryKey: ["/api/events"]
   });
   const { teamNames } = useTeamNames();
+
+  // Filtrar eventos solo para este juego
+  const gameEvents = events.filter(event => event.gameId === Number(gameId));
 
   const formatEventMessage = (message: string) => {
     return message
@@ -28,7 +33,7 @@ export function EventList() {
     return 'bg-gray-50';
   };
 
-  const sortedEvents = [...events].sort((a, b) => 
+  const sortedEvents = [...gameEvents].sort((a, b) => 
     new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
   );
 
