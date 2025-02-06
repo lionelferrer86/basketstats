@@ -19,7 +19,7 @@ export default function GameView() {
     queryKey: ["/api/games"],
   });
 
-  const { data: players = [] } = useQuery({
+  const { data: players = [] } = useQuery<Player[]>({
     queryKey: ["/api/players"],
     enabled: !!selectedTeams.home || !!selectedTeams.away,
   });
@@ -57,49 +57,54 @@ export default function GameView() {
   return (
     <div className="min-h-screen bg-[#F4F4F4] pb-8">
       <div className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <Scoreboard
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <Scoreboard
+              players={players || []}
+              showStats={showTeamStats}
+              setShowStats={setShowTeamStats}
+            />
+            <Button onClick={() => setShowTeamStats(true)} className="ml-4">
+              Ver Estadísticas por Equipo
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {/* Columna izquierda: Control de voz y lista de eventos */}
+            <div className="space-y-4">
+              {/* Control de voz con altura fija */}
+              <div className="h-[200px]">
+                <VoiceControl />
+              </div>
+              {/* Lista de eventos ocupa el espacio restante */}
+              <div className="flex-grow">
+                <EventList />
+              </div>
+            </div>
+
+            {/* Columna central: Jugadores del equipo local */}
+            <div className="space-y-4">
+              <h2 className="text-xl font-bold">{teamNames.home}</h2>
+              <PlayerStats
+                players={players?.filter(p => p.team === selectedTeams.home?.toString()) || []}
+              />
+            </div>
+
+            {/* Columna derecha: Jugadores del equipo visitante */}
+            <div className="space-y-4">
+              <h2 className="text-xl font-bold">{teamNames.away}</h2>
+              <PlayerStats
+                players={players?.filter(p => p.team === selectedTeams.away?.toString()) || []}
+              />
+            </div>
+          </div>
+
+          <TeamStatsDialog
+            isOpen={showTeamStats}
+            onClose={() => setShowTeamStats(false)}
             players={players || []}
-            showStats={showTeamStats}
-            setShowStats={setShowTeamStats}
           />
         </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Columna izquierda: Lista de eventos y control de voz */}
-          <div className="space-y-4">
-            <EventList />
-            <VoiceControl />
-          </div>
-
-          {/* Columna central: Jugadores del equipo local */}
-          <div className="space-y-4">
-            <h2 className="text-xl font-bold">{teamNames.home}</h2>
-            <PlayerStats
-              players={players?.filter(p => p.team === selectedTeams.home?.toString()) || []}
-            />
-          </div>
-
-          {/* Columna derecha: Jugadores del equipo visitante */}
-          <div className="space-y-4">
-            <h2 className="text-xl font-bold">{teamNames.away}</h2>
-            <PlayerStats
-              players={players?.filter(p => p.team === selectedTeams.away?.toString()) || []}
-            />
-          </div>
-        </div>
-
-        <div className="mt-4 flex justify-center">
-          <Button onClick={() => setShowTeamStats(true)}>
-            Ver Estadísticas por Equipo
-          </Button>
-        </div>
-
-        <TeamStatsDialog
-          isOpen={showTeamStats}
-          onClose={() => setShowTeamStats(false)}
-          players={players || []}
-        />
       </div>
     </div>
   );
