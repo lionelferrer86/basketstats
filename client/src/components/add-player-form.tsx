@@ -1,22 +1,18 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 
 interface AddPlayerFormProps {
   currentTeam: "home" | "away";
+  teamName: string;
+  teamColor: string;
+  onClose?: () => void;
 }
 
-export function AddPlayerForm({ currentTeam }: AddPlayerFormProps) {
+export function AddPlayerForm({ currentTeam, teamName, teamColor, onClose }: AddPlayerFormProps) {
   const [name, setName] = useState("");
   const [number, setNumber] = useState("");
   const { toast } = useToast();
@@ -39,6 +35,7 @@ export function AddPlayerForm({ currentTeam }: AddPlayerFormProps) {
       toast({ title: "Jugador añadido correctamente" });
       setName("");
       setNumber("");
+      if (onClose) onClose();
     },
     onError: (error: Error) => {
       toast({
@@ -67,7 +64,7 @@ export function AddPlayerForm({ currentTeam }: AddPlayerFormProps) {
 
   return (
     <Card className="p-4">
-      <h2 className="text-xl font-bold mb-4">Añadir Jugador</h2>
+      <h2 className="text-xl font-bold mb-4">Añadir Jugador a {teamName}</h2>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-sm font-medium mb-1">
@@ -99,9 +96,8 @@ export function AddPlayerForm({ currentTeam }: AddPlayerFormProps) {
 
         <button
           type="submit"
-          className={`w-full px-4 py-2 text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold ${
-            currentTeam === "home" ? "bg-[#C9082A]" : "bg-[#17408B]"
-          }`}
+          className={`w-full px-4 py-2 text-white rounded shadow-md hover:bg-opacity-90 transition-colors font-semibold`}
+          style={{ backgroundColor: teamColor }}
         >
           Añadir Jugador
         </button>

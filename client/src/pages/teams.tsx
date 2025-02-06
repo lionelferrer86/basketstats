@@ -5,16 +5,28 @@ import { queryClient } from "@/lib/queryClient";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import type { Team } from "@shared/schema";
-import { Plus, Trash2 } from "lucide-react";
+import type { Team, Player } from "@shared/schema";
+import { Plus, Trash2, UserPlus } from "lucide-react";
+import { AddPlayerForm } from "@/components/add-player-form";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export default function TeamsPage() {
   const [newTeamName, setNewTeamName] = useState("");
   const [newTeamColor, setNewTeamColor] = useState("#000000");
+  const [selectedTeam, setSelectedTeam] = useState<{ id: number; color: string; name: string } | null>(null);
   const { toast } = useToast();
 
   const { data: teams = [] } = useQuery<Team[]>({
     queryKey: ["/api/teams"],
+  });
+
+  const { data: players = [] } = useQuery<Player[]>({
+    queryKey: ["/api/players"],
   });
 
   const createTeam = useMutation({
@@ -58,6 +70,10 @@ export default function TeamsPage() {
       name: newTeamName,
       color: newTeamColor,
     });
+  };
+
+  const getTeamPlayers = (teamId: number) => {
+    return players.filter(p => p.team === teamId.toString());
   };
 
   return (
@@ -105,33 +121,74 @@ export default function TeamsPage() {
           {teams.map((team) => (
             <Card
               key={team.id}
-              className="p-4 flex items-center justify-between"
+              className="p-4"
               style={{ borderLeft: `4px solid ${team.color}` }}
             >
-              <div className="flex items-center gap-2">
-                <div
-                  className="w-4 h-4 rounded-full"
-                  style={{ backgroundColor: team.color }}
-                />
-                <span className="font-medium">{team.name}</span>
+              <div className="flex justify-between items-center mb-4">
+                <div className="flex items-center gap-2">
+                  <div
+                    className="w-4 h-4 rounded-full"
+                    style={{ backgroundColor: team.color }}
+                  />
+                  <span className="font-medium">{team.name}</span>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="hover:bg-blue-100 hover:text-blue-600"
+                    onClick={() => setSelectedTeam(team)}
+                  >
+                    <UserPlus className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="hover:bg-red-100 hover:text-red-600"
+                    onClick={() => {
+                      // TODO: Implementar eliminación de equipo
+                      toast({
+                        title: "Próximamente",
+                        description: "La eliminación de equipos estará disponible pronto",
+                      });
+                    }}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="hover:bg-red-100 hover:text-red-600"
-                onClick={() => {
-                  // TODO: Implementar eliminación de equipo
-                  toast({
-                    title: "Próximamente",
-                    description: "La eliminación de equipos estará disponible pronto",
-                  });
-                }}
-              >
-                <Trash2 className="w-4 h-4" />
-              </Button>
+
+              {/* Lista de jugadores del equipo */}
+              <div className="space-y-2">
+                {getTeamPlayers(team.id).map((player) => (
+                  <div
+                    key={player.id}
+                    className="flex justify-between items-center p-2 bg-gray-50 rounded"
+                  >
+                    <span>#{player.number} {player.name}</span>
+                  </div>
+                ))}
+              </div>
             </Card>
           ))}
         </div>
+
+        {/* Modal para añadir jugador */}
+        <Dialog open={!!selectedTeam} onOpenChange={() => setSelectedTeam(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Añadir Jugador</DialogTitle>
+            </DialogHeader>
+            {selectedTeam && (
+              <AddPlayerForm
+                currentTeam={selectedTeam.id.toString()}
+                teamName={selectedTeam.name}
+                teamColor={selectedTeam.color}
+                onClose={() => setSelectedTeam(null)}
+              />
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
