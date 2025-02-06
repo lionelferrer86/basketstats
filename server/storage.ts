@@ -1,15 +1,15 @@
-import { type Player, type InsertPlayer, type GameEvent, type InsertEvent } from "@shared/schema";
+import { type Player, type InsertPlayer, type GameEvent, type InsertEvent, type Game, type InsertGame } from "@shared/schema";
 
 interface Team {
   id: number;
   name: string;
   createdAt: Date;
-  // Add other team properties as needed
+  color: string;
 }
 
 interface InsertTeam {
   name: string;
-  // Add other team properties as needed
+  color: string;
 }
 
 export interface IStorage {
@@ -29,21 +29,30 @@ export interface IStorage {
   addEvent(event: InsertEvent): Promise<GameEvent>;
   getTeams(): Promise<Team[]>;
   addTeam(team: InsertTeam): Promise<Team>;
+  getGames(): Promise<Game[]>;
+  getGame(id: number): Promise<Game | undefined>;
+  addGame(game: InsertGame): Promise<Game>;
+  updateGameScore(gameId: number, homeScore: number, awayScore: number): Promise<Game>;
+  updateGameStatus(gameId: number, status: string): Promise<Game>;
 }
 
 export class MemStorage implements IStorage {
   private players: Map<string, Player>;
   private events: Map<number, GameEvent>;
   private teams: Map<number, Team>;
+  private games: Map<number, Game>;
   private eventId: number;
   private teamId: number;
+  private gameId: number;
 
   constructor() {
     this.players = new Map();
     this.events = new Map();
     this.teams = new Map();
+    this.games = new Map();
     this.eventId = 1;
     this.teamId = 1;
+    this.gameId = 1;
   }
 
   private getPlayerKey(number: number, team: string): string {
@@ -135,10 +144,23 @@ export class MemStorage implements IStorage {
     let eventType = `${teamName}: ${player.name} `;
     if (insertEvent.points) {
       eventType += `anotó ${insertEvent.points} puntos`;
-      // Actualizar estadísticas del jugador
+      // Actualizar estadísticas del jugador y el marcador del juego
       const isTwoPointer = insertEvent.points === 2;
       const isThreePointer = insertEvent.points === 3;
       await this.updatePlayerStats(player.id, insertEvent.points, undefined, undefined, isTwoPointer, isThreePointer);
+
+      // Actualizar el marcador del juego
+      if (insertEvent.gameId) {
+        const game = await this.getGame(insertEvent.gameId);
+        if (game) {
+          const isHome = player.team === game.homeTeamId.toString();
+          if (isHome) {
+            await this.updateGameScore(game.id, game.homeScore + insertEvent.points, game.awayScore);
+          } else {
+            await this.updateGameScore(game.id, game.homeScore, game.awayScore + insertEvent.points);
+          }
+        }
+      }
     } else if (insertEvent.eventType.toLowerCase().includes('rebote')) {
       eventType += 'capturó un rebote';
       await this.updatePlayerStats(player.id, undefined, 1);
@@ -160,6 +182,7 @@ export class MemStorage implements IStorage {
       eventType,
       points: insertEvent.points,
       timestamp: new Date(),
+      gameId: insertEvent.gameId
     };
 
     this.events.set(id, event);
@@ -178,6 +201,59 @@ export class MemStorage implements IStorage {
     };
     this.teams.set(newTeam.id, newTeam);
     return newTeam;
+  }
+
+  async getGames(): Promise<Game[]> {
+    return Array.from(this.games.values());
+  }
+
+  async getGame(id: number): Promise<Game | undefined> {
+    return this.games.get(id);
+  }
+
+  async addGame(insertGame: InsertGame): Promise<Game> {
+    const id = this.gameId++;
+    const game: Game = {
+      id,
+      homeScore: 0,
+      awayScore: 0,
+      startTime: null,
+      endTime: null,
+      createdAt: new Date(),
+      ...insertGame
+    };
+
+    this.games.set(id, game);
+    return game;
+  }
+
+  async updateGameScore(gameId: number, homeScore: number, awayScore: number): Promise<Game> {
+    const game = await this.getGame(gameId);
+    if (!game) throw new Error(`Juego ${gameId} no encontrado`);
+
+    const updatedGame = {
+      ...game,
+      homeScore,
+      awayScore
+    };
+
+    this.games.set(gameId, updatedGame);
+    return updatedGame;
+  }
+
+  async updateGameStatus(gameId: number, status: string): Promise<Game> {
+    const game = await this.getGame(gameId);
+    if (!game) throw new Error(`Juego ${gameId} no encontrado`);
+
+    const updatedGame = {
+      ...game,
+      status,
+      startTime: status === 'in_progress' && !game.startTime ? new Date() : game.startTime,
+      endTime: status === 'finished' ? new Date() : game.endTime
+    };
+
+    this.games.set(gameId, updatedGame);
+    return updatedGame;
   }
 }
 

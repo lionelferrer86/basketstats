@@ -28,7 +28,20 @@ export const gameEvents = pgTable("game_events", {
   team: text("team"),
   eventType: text("event_type").notNull(),
   points: integer("points").default(0),
-  timestamp: timestamp("timestamp").defaultNow().notNull()
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+  gameId: integer("game_id").notNull()  // Nueva columna para relacionar eventos con partidos
+});
+
+export const games = pgTable("games", {
+  id: serial("id").primaryKey(),
+  homeTeamId: integer("home_team_id").notNull(),
+  awayTeamId: integer("away_team_id").notNull(),
+  homeScore: integer("home_score").default(0).notNull(),
+  awayScore: integer("away_score").default(0).notNull(),
+  status: text("status").notNull(), // "pending", "in_progress", "finished"
+  startTime: timestamp("start_time"),
+  endTime: timestamp("end_time"),
+  createdAt: timestamp("created_at").defaultNow().notNull()
 });
 
 export const insertTeamSchema = createInsertSchema(teams).omit({
@@ -51,9 +64,20 @@ export const insertEventSchema = createInsertSchema(gameEvents).omit({
   timestamp: true
 });
 
+export const insertGameSchema = createInsertSchema(games).omit({
+  id: true,
+  homeScore: true,
+  awayScore: true,
+  startTime: true,
+  endTime: true,
+  createdAt: true
+});
+
 export type InsertTeam = z.infer<typeof insertTeamSchema>;
 export type InsertPlayer = z.infer<typeof insertPlayerSchema>;
 export type InsertEvent = z.infer<typeof insertEventSchema>;
+export type InsertGame = z.infer<typeof insertGameSchema>;
 export type Team = typeof teams.$inferSelect;
 export type Player = typeof players.$inferSelect;
 export type GameEvent = typeof gameEvents.$inferSelect;
+export type Game = typeof games.$inferSelect;

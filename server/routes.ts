@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertPlayerSchema, insertEventSchema, insertTeamSchema } from "@shared/schema";
+import { insertPlayerSchema, insertEventSchema, insertTeamSchema, insertGameSchema } from "@shared/schema";
 import OpenAI from "openai";
 
 const openai = new OpenAI({
@@ -199,6 +199,54 @@ export function registerRoutes(app: Express): Server {
     } catch (error: any) {
       res.status(500).json({ 
         message: error.message || "Error al añadir equipo" 
+      });
+    }
+  });
+
+  app.get("/api/games", async (_req, res) => {
+    const games = await storage.getGames();
+    res.json(games);
+  });
+
+  app.get("/api/games/:id", async (req, res) => {
+    const game = await storage.getGame(parseInt(req.params.id));
+    if (!game) {
+      res.status(404).json({ message: "Juego no encontrado" });
+      return;
+    }
+    res.json(game);
+  });
+
+  app.post("/api/games", async (req, res) => {
+    const result = insertGameSchema.safeParse(req.body);
+    if (!result.success) {
+      res.status(400).json({ message: "Invalid game data" });
+      return;
+    }
+
+    try {
+      const game = await storage.addGame(result.data);
+      res.json(game);
+    } catch (error: any) {
+      res.status(500).json({ 
+        message: error.message || "Error al crear el juego" 
+      });
+    }
+  });
+
+  app.patch("/api/games/:id/status", async (req, res) => {
+    const { status } = req.body;
+    if (!status || !["pending", "in_progress", "finished"].includes(status)) {
+      res.status(400).json({ message: "Estado inválido" });
+      return;
+    }
+
+    try {
+      const game = await storage.updateGameStatus(parseInt(req.params.id), status);
+      res.json(game);
+    } catch (error: any) {
+      res.status(500).json({ 
+        message: error.message || "Error al actualizar el estado del juego" 
       });
     }
   });
