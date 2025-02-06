@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { Team, Game } from "@shared/schema";
-import { PlayCircle, Clock, CheckCircle } from "lucide-react";
+import { PlayCircle, Clock, CheckCircle, Eye } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -158,6 +158,25 @@ export default function GamesPage() {
     }
   };
 
+  const handleViewGame = (game: Game) => {
+    const homeTeamData = teams.find(t => t.id === game.homeTeamId);
+    const awayTeamData = teams.find(t => t.id === game.awayTeamId);
+
+    if (!homeTeamData || !awayTeamData) return;
+
+    setTeamNames({
+      home: homeTeamData.name,
+      away: awayTeamData.name
+    });
+
+    setSelectedTeams({
+      home: homeTeamData.id,
+      away: awayTeamData.id
+    });
+
+    navigate("/");
+  };
+
   return (
     <div className="min-h-screen bg-[#F4F4F4] text-[#333333]">
       <div className="container mx-auto px-4 py-8">
@@ -238,15 +257,25 @@ export default function GamesPage() {
                 </div>
                 <div className="font-bold">{getTeamName(game.awayTeamId)}</div>
               </div>
-              {game.status === "pending" && (
+              <div className="space-y-2">
+                {game.status === "pending" && (
+                  <Button
+                    onClick={() => handleStartGame(game.id)}
+                    className="w-full bg-green-600 hover:bg-green-700"
+                  >
+                    <PlayCircle className="w-4 h-4 mr-2" />
+                    Iniciar Partido
+                  </Button>
+                )}
                 <Button
-                  onClick={() => handleStartGame(game.id)}
+                  onClick={() => handleViewGame(game)}
+                  variant="outline"
                   className="w-full"
                 >
-                  <PlayCircle className="w-4 h-4 mr-2" />
-                  Iniciar Partido
+                  <Eye className="w-4 h-4 mr-2" />
+                  Ver Partido
                 </Button>
-              )}
+              </div>
             </Card>
           ))}
         </div>
