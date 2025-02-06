@@ -105,7 +105,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          playerId: player.id,
+          playerId: player.number, // Usar el número del jugador en lugar del ID
           team: player.team,
           eventType,
           points,

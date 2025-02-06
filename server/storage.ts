@@ -69,11 +69,12 @@ export class MemStorage implements IStorage {
 
   async getPlayer(id: number, team?: string): Promise<Player | undefined> {
     if (team) {
-      return this.players.get(this.getPlayerKey(id, team));
+      const allPlayers = Array.from(this.players.values());
+      return allPlayers.find(p => p.number === id && p.team === team);
     }
 
     const allPlayers = Array.from(this.players.values());
-    return allPlayers.find(p => p.number === id);
+    return allPlayers.find(p => p.id === id || p.number === id);
   }
 
   async addPlayer(insertPlayer: InsertPlayer): Promise<Player> {
