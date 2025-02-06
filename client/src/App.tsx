@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TeamProvider } from "@/contexts/TeamContext";
 import { NavBar } from "@/components/nav-bar";
 import Games from "@/pages/games";
+import GameView from "@/pages/game-view";
 import Teams from "@/pages/teams";
 import NotFound from "@/pages/not-found";
 
@@ -14,6 +15,7 @@ function Router() {
       <NavBar />
       <Switch>
         <Route path="/" component={Games} />
+        <Route path="/games/:id" component={GameView} />
         <Route path="/teams" component={Teams} />
         <Route component={NotFound} />
       </Switch>

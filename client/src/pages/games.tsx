@@ -17,19 +17,13 @@ import {
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { useTeamNames } from "@/contexts/TeamContext";
-import { PlayerStats } from "@/components/player-stats";
-import { VoiceControl } from "@/components/voice-control";
-import { TeamStatsDialog } from "@/components/team-stats-dialog";
-import { EventList } from "@/components/event-list";
-import { Scoreboard } from "@/components/scoreboard";
 
 export default function GamesPage() {
   const [homeTeam, setHomeTeam] = useState<string>();
   const [awayTeam, setAwayTeam] = useState<string>();
-  const [showTeamStats, setShowTeamStats] = useState(false);
   const { toast } = useToast();
   const [, navigate] = useLocation();
-  const { teamNames, selectedTeams, setTeamNames, setSelectedTeams } = useTeamNames();
+  const { setTeamNames, setSelectedTeams } = useTeamNames();
 
   const { data: teams = [] } = useQuery<Team[]>({
     queryKey: ["/api/teams"],
@@ -38,18 +32,6 @@ export default function GamesPage() {
   const { data: games = [] } = useQuery<Game[]>({
     queryKey: ["/api/games"],
   });
-
-  const { data: players = [] } = useQuery({
-    queryKey: ["/api/players"],
-    enabled: !!selectedTeams.home || !!selectedTeams.away,
-  });
-
-  // Obtener el juego activo basado en los equipos seleccionados
-  const activeGame = games.find(
-    g => 
-      (g.homeTeamId === selectedTeams.home && g.awayTeamId === selectedTeams.away) &&
-      g.status !== "finished"
-  );
 
   const createGame = useMutation({
     mutationFn: async (game: { homeTeamId: number; awayTeamId: number; status: string }) => {
@@ -156,90 +138,15 @@ export default function GamesPage() {
 
     try {
       await updateGameStatus.mutateAsync({ gameId, status: "in_progress" });
-
-      setTeamNames({
-        home: homeTeamData.name,
-        away: awayTeamData.name
-      });
-
-      setSelectedTeams({
-        home: homeTeamData.id,
-        away: awayTeamData.id
-      });
+      navigate(`/games/${gameId}`);
     } catch (error) {
       // El manejo de errores ya está en la mutación
     }
   };
 
   const handleViewGame = (game: Game) => {
-    const homeTeamData = teams.find(t => t.id === game.homeTeamId);
-    const awayTeamData = teams.find(t => t.id === game.awayTeamId);
-
-    if (!homeTeamData || !awayTeamData) return;
-
-    setTeamNames({
-      home: homeTeamData.name,
-      away: awayTeamData.name
-    });
-
-    setSelectedTeams({
-      home: homeTeamData.id,
-      away: awayTeamData.id
-    });
+    navigate(`/games/${game.id}`);
   };
-
-  // Si hay equipos seleccionados y un juego activo, mostrar la interfaz del partido
-  if (selectedTeams.home && selectedTeams.away && activeGame) {
-    return (
-      <div className="min-h-screen bg-[#F4F4F4] pb-8">
-        <div className="container mx-auto px-4 py-8">
-          <div className="mb-8">
-            <Scoreboard
-              players={players || []}
-              showStats={showTeamStats}
-              setShowStats={setShowTeamStats}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Columna izquierda: Lista de eventos y control de voz */}
-            <div className="space-y-4">
-              <EventList />
-              <VoiceControl />
-            </div>
-
-            {/* Columna central: Jugadores del equipo local */}
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold">{teamNames.home}</h2>
-              <PlayerStats
-                players={players?.filter(p => p.team === selectedTeams.home?.toString()) || []}
-              />
-            </div>
-
-            {/* Columna derecha: Jugadores del equipo visitante */}
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold">{teamNames.away}</h2>
-              <PlayerStats
-                players={players?.filter(p => p.team === selectedTeams.away?.toString()) || []}
-              />
-            </div>
-          </div>
-
-          <div className="mt-4 flex justify-center">
-            <Button onClick={() => setShowTeamStats(true)}>
-              Ver Estadísticas por Equipo
-            </Button>
-          </div>
-
-          <TeamStatsDialog
-            isOpen={showTeamStats}
-            onClose={() => setShowTeamStats(false)}
-            players={players || []}
-          />
-        </div>
-      </div>
-    );
-  }
 
   if (teams.length < 2) {
     return (
