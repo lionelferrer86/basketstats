@@ -42,7 +42,7 @@ export function EventList() {
       <div className="p-4 border-b">
         <h2 className="text-xl font-bold">Eventos del Juego</h2>
       </div>
-      <div className="p-2 space-y-2 overflow-y-auto">
+      <div className="p-2 max-h-[500px] overflow-y-auto">
         <AnimatePresence mode="popLayout" initial={false}>
           {sortedEvents.map(event => (
             <motion.div 
@@ -52,7 +52,7 @@ export function EventList() {
               exit={{ opacity: 0, x: 20 }}
               transition={{ type: "spring", stiffness: 500, damping: 30 }}
               layout
-              className={`p-2 rounded flex justify-between items-start text-sm ${getEventStyle(event)}`}
+              className={`p-2 rounded flex justify-between items-start text-sm ${getEventStyle(event)} mb-2`}
             >
               <div className="flex-1 pr-2">
                 <span>{formatEventMessage(event.eventType)}</span>
