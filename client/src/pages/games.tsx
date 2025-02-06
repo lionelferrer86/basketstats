@@ -194,7 +194,11 @@ export default function GamesPage() {
       <div className="min-h-screen bg-[#F4F4F4] pb-8">
         <div className="container mx-auto px-4 py-8">
           <div className="mb-8">
-            <Scoreboard />
+            <Scoreboard
+              players={players || []}
+              showStats={showTeamStats}
+              setShowStats={setShowTeamStats}
+            />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
