@@ -78,8 +78,9 @@ export function PlayerStats({ players }: PlayerStatsProps) {
 
   // Find active game based on selected teams
   const activeGame = games.find(
-    g => 
-      (g.homeTeamId === selectedTeams.home && g.awayTeamId === selectedTeams.away) &&
+    (g) =>
+      (g.homeTeamId === selectedTeams.home &&
+        g.awayTeamId === selectedTeams.away) &&
       g.status !== "finished"
   );
 
@@ -89,7 +90,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
       eventType,
       points,
       rebounds,
-      assists
+      assists,
     }: {
       player: Player;
       eventType: string;
@@ -111,7 +112,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
           points,
           rebounds,
           assists,
-          gameId: activeGame.id
+          gameId: activeGame.id,
         }),
       });
       if (!res.ok) {
@@ -128,21 +129,26 @@ export function PlayerStats({ players }: PlayerStatsProps) {
       toast({
         title: "Error al registrar evento",
         description: error.message,
-        variant: "destructive"
+        variant: "destructive",
       });
-    }
+    },
   });
 
   const handleAction = async (
     player: Player,
-    action: { points?: number; rebounds?: number; assists?: number; eventType?: string }
+    action: {
+      points?: number;
+      rebounds?: number;
+      assists?: number;
+      eventType?: string;
+    }
   ) => {
     // Verificar si hay un juego activo
     if (!activeGame) {
       toast({
         title: "No hay un juego activo",
         description: "Inicia un juego desde la página de partidos",
-        variant: "destructive"
+        variant: "destructive",
       });
       return;
     }
@@ -152,13 +158,13 @@ export function PlayerStats({ players }: PlayerStatsProps) {
       toast({
         title: "Máximo de faltas alcanzado",
         description: `${player.name} ya tiene ${MAX_FOULS} faltas`,
-        variant: "destructive"
+        variant: "destructive",
       });
       return;
     }
 
     try {
-      let eventType = '';
+      let eventType = "";
       if (action.points) {
         eventType = `Anotación de ${action.points} puntos`;
       } else if (action.rebounds) {
@@ -172,133 +178,149 @@ export function PlayerStats({ players }: PlayerStatsProps) {
       await addEvent.mutateAsync({
         player,
         eventType,
-        ...action
+        ...action,
       });
     } catch (error) {
       console.error("Error en handleAction:", error);
     }
   };
 
-  // Ordenar jugadores: los que tienen 5 faltas van al final
+  // Ordenar jugadores: primero por faltas (los expulsados al final) y luego por número
   const sortedPlayers = [...players].sort((a, b) => {
-    if (a.fouls >= MAX_FOULS && b.fouls < MAX_FOULS) return 1;
-    if (a.fouls < MAX_FOULS && b.fouls >= MAX_FOULS) return -1;
-    return 0;
+    // Si ambos están expulsados o ninguno está expulsado, ordenar por número
+    if (
+      (a.fouls >= MAX_FOULS && b.fouls >= MAX_FOULS) ||
+      (a.fouls < MAX_FOULS && b.fouls < MAX_FOULS)
+    ) {
+      return a.number - b.number;
+    }
+    // Si solo uno está expulsado, ponerlo al final
+    return a.fouls >= MAX_FOULS ? 1 : -1;
   });
 
   return (
     <div className="space-y-2">
-      {sortedPlayers.map(player => {
-        const hasFouledOut = player.fouls >= MAX_FOULS;
-        const isWarning = player.fouls === MAX_FOULS - 1;
-        return (
-          <motion.div
-            key={player.id}
-            layout
-            initial={false}
-            animate={hasFouledOut ? {
-              scale: [1, 1.02, 0.98, 1],
-              rotate: [0, 1, -1, 0],
-              transition: {
-                duration: 0.5,
-                ease: "easeInOut",
-              }
-            } : {}}
-          >
-            <Card 
-              className={`p-2 hover:shadow-lg transition-all ${
-                hasFouledOut ? 'bg-red-50 border-red-200' : 
-                isWarning ? 'bg-yellow-50 border-yellow-200' : ''
-              }`}
+      <AnimatePresence initial={false}>
+        {sortedPlayers.map((player) => {
+          const hasFouledOut = player.fouls >= MAX_FOULS;
+          const isWarning = player.fouls === MAX_FOULS - 1;
+          return (
+            <motion.div
+              key={player.id}
+              layout="position"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{
+                layout: { duration: 0.3 },
+                opacity: { duration: 0.2 },
+              }}
             >
-              <div className="space-y-2">
-                {/* Header con número, nombre y botón de estadísticas */}
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold">#{player.number}</span>
-                    <motion.span 
-                      className={
-                        hasFouledOut ? 'text-red-600' : 
-                        isWarning ? 'text-yellow-600' : ''
-                      }
-                      animate={hasFouledOut || isWarning ? {
-                        opacity: [1, 0.5, 1],
-                        transition: {
-                          duration: 1,
-                          repeat: Infinity,
-                          repeatType: "reverse"
+              <Card
+                className={`p-2 hover:shadow-lg transition-all ${
+                  hasFouledOut ? "bg-red-50 border-red-200" : isWarning
+                    ? "bg-yellow-50 border-yellow-200"
+                    : ""
+                }`}
+              >
+                <div className="space-y-2">
+                  {/* Header con número, nombre y botón de estadísticas */}
+                  <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold">#{player.number}</span>
+                      <motion.span
+                        className={
+                          hasFouledOut
+                            ? "text-red-600"
+                            : isWarning
+                              ? "text-yellow-600"
+                              : ""
                         }
-                      } : {}}
+                        animate={
+                          hasFouledOut || isWarning
+                            ? {
+                              opacity: [1, 0.5, 1],
+                              transition: {
+                                duration: 1,
+                                repeat: Infinity,
+                                repeatType: "reverse",
+                              },
+                            }
+                            : {}
+                        }
+                      >
+                        {player.name}
+                        {hasFouledOut && " (Fuera por faltas)"}
+                        {isWarning && " (¡Última falta!)"}
+                      </motion.span>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedPlayer(player)}
+                      className="hover:bg-gray-100 h-7 w-7 p-0"
                     >
-                      {player.name}
-                      {hasFouledOut && ' (Fuera por faltas)'}
-                      {isWarning && ' (¡Última falta!)'}
-                    </motion.span>
+                      <BarChart2 className="h-4 w-4" />
+                    </Button>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedPlayer(player)}
-                    className="hover:bg-gray-100 h-7 w-7 p-0"
-                  >
-                    <BarChart2 className="h-4 w-4" />
-                  </Button>
-                </div>
 
-                {/* Botones de acciones */}
-                <div className="flex gap-1">
-                  <Button
-                    size="sm"
-                    onClick={() => handleAction(player, { points: 3 })}
-                    className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
-                    disabled={hasFouledOut}
-                  >
-                    +3
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => handleAction(player, { points: 2 })}
-                    className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
-                    disabled={hasFouledOut}
-                  >
-                    +2
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => handleAction(player, { rebounds: 1 })}
-                    className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
-                    disabled={hasFouledOut}
-                  >
-                    REB
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => handleAction(player, { assists: 1 })}
-                    className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
-                    disabled={hasFouledOut}
-                  >
-                    AST
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => handleAction(player, { eventType: "falta" })}
-                    className={`${
-                      hasFouledOut 
-                        ? 'bg-red-600'
-                        : isWarning
-                        ? 'bg-yellow-500 hover:bg-opacity-90'
-                        : 'bg-[#FF6B6B] hover:bg-opacity-90'
-                    } h-7 px-2 flex-1`}
-                    disabled={hasFouledOut}
-                  >
-                    FALTA ({player.fouls})
-                  </Button>
+                  {/* Botones de acciones */}
+                  <div className="flex gap-1">
+                    <Button
+                      size="sm"
+                      onClick={() => handleAction(player, { points: 3 })}
+                      className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
+                      disabled={hasFouledOut}
+                    >
+                      +3
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => handleAction(player, { points: 2 })}
+                      className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
+                      disabled={hasFouledOut}
+                    >
+                      +2
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => handleAction(player, { rebounds: 1 })}
+                      className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
+                      disabled={hasFouledOut}
+                    >
+                      REB
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => handleAction(player, { assists: 1 })}
+                      className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
+                      disabled={hasFouledOut}
+                    >
+                      AST
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        handleAction(player, { eventType: "falta" })
+                      }
+                      className={`${
+                        hasFouledOut
+                          ? "bg-red-600"
+                          : isWarning
+                            ? "bg-yellow-500 hover:bg-opacity-90"
+                            : "bg-[#FF6B6B] hover:bg-opacity-90"
+                      } h-7 px-2 flex-1`}
+                      disabled={hasFouledOut}
+                    >
+                      FALTA ({player.fouls})
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </Card>
-          </motion.div>
-        );
-      })}
+              </Card>
+            </motion.div>
+          );
+        })}
+      </AnimatePresence>
 
       {/* Modal de estadísticas */}
       {selectedPlayer && (

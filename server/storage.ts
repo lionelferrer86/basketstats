@@ -39,12 +39,13 @@ export class DatabaseStorage implements IStorage {
 
   async getPlayer(id: number, team?: string): Promise<Player | undefined> {
     if (team) {
+      // Convertir 'home'/'away' a los IDs de equipo correspondientes
       const [player] = await db
         .select()
         .from(players)
         .where(and(
           eq(players.number, id),
-          eq(players.team, team)
+          eq(players.team, team === 'home' ? '1' : '2')
         ));
       return player;
     }
