@@ -114,7 +114,7 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
     addPlayer.mutate({
       name: playerName,
       number: parseInt(playerNumber),
-      team: selectedTeam === "home" ? "1" : "2" // Assuming team 1 is home, team 2 is away. Adjust as needed.
+      team: selectedTeam === "home" ? "1" : "2"
     });
   };
 
@@ -136,25 +136,27 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
     return (
       <div className="space-y-2 mt-4">
         <h3 className="font-medium">Jugadores de {teamType}</h3>
-        {players.map((player) => (
-          <div
-            key={player.id}
-            className="flex items-center justify-between p-2 bg-gray-50 rounded-md"
-          >
-            <div className="flex items-center gap-2">
-              <span className="font-medium">#{player.number}</span>
-              <span>{player.name}</span>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => handleDeletePlayer(player)}
-              className="text-red-500 hover:text-red-700 hover:bg-red-100"
+        <div className="space-y-2">
+          {players.map((player) => (
+            <div
+              key={player.id}
+              className="flex items-center justify-between p-2 bg-gray-50 rounded-md hover:bg-gray-100"
             >
-              <Trash2 className="w-4 h-4" />
-            </Button>
-          </div>
-        ))}
+              <div className="flex items-center gap-2">
+                <span className="font-medium">#{player.number}</span>
+                <span>{player.name}</span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => handleDeletePlayer(player)}
+                className="h-8 w-8 p-0 hover:bg-red-100 hover:text-red-600"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+        </div>
       </div>
     );
   };
@@ -166,7 +168,7 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
           <DialogTitle>Configuración de Equipos</DialogTitle>
         </DialogHeader>
 
-        <Tabs defaultValue="names" className="w-full">
+        <Tabs defaultValue="players" className="w-full">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="names">Nombres</TabsTrigger>
             <TabsTrigger value="players">Jugadores</TabsTrigger>
@@ -268,22 +270,27 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
                   />
                 </div>
 
-                {/* Lista de jugadores del equipo local */}
-                {renderPlayerList(homeTeamPlayers, teamNames.home)}
+                <div className="flex justify-end">
+                  <Button 
+                    type="submit"
+                    className={selectedTeam === "home" ? "bg-[#C9082A]" : "bg-[#17408B]"}
+                  >
+                    Añadir Jugador
+                  </Button>
+                </div>
 
-                {/* Lista de jugadores del equipo visitante */}
-                {renderPlayerList(awayTeamPlayers, teamNames.away)}
+                <div className="border-t pt-4">
+                  {/* Lista de jugadores del equipo local */}
+                  {renderPlayerList(homeTeamPlayers, teamNames.home)}
+
+                  {/* Lista de jugadores del equipo visitante */}
+                  {renderPlayerList(awayTeamPlayers, teamNames.away)}
+                </div>
               </div>
 
               <div className="flex justify-end space-x-2">
                 <Button type="button" variant="outline" onClick={onClose}>
                   Cerrar
-                </Button>
-                <Button 
-                  type="submit"
-                  className={selectedTeam === "home" ? "bg-[#C9082A]" : "bg-[#17408B]"}
-                >
-                  Añadir Jugador
                 </Button>
               </div>
             </form>
