@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, or } from "drizzle-orm";
 import { 
   teams, players, gameEvents, games,
   type Team, type InsertTeam,
@@ -31,6 +31,7 @@ export interface IStorage {
   updateGameScore(gameId: number, homeScore: number, awayScore: number): Promise<Game>;
   updateGameStatus(gameId: number, status: string): Promise<Game>;
   deletePlayer(id: number): Promise<void>;
+  deleteTeam(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -239,6 +240,43 @@ export class DatabaseStorage implements IStorage {
 
     if (!player) {
       throw new Error(`Jugador ${id} no encontrado`);
+    }
+  }
+
+  async deleteTeam(id: number): Promise<void> {
+    // Verificar si el equipo tiene jugadores
+    const teamPlayers = await db
+      .select()
+      .from(players)
+      .where(eq(players.team, id.toString()));
+
+    if (teamPlayers.length > 0) {
+      throw new Error("No se puede eliminar un equipo que tiene jugadores asignados");
+    }
+
+    // Verificar si el equipo tiene juegos
+    const teamGames = await db
+      .select()
+      .from(games)
+      .where(
+        or(
+          eq(games.homeTeamId, id),
+          eq(games.awayTeamId, id)
+        )
+      );
+
+    if (teamGames.length > 0) {
+      throw new Error("No se puede eliminar un equipo que tiene partidos registrados");
+    }
+
+    // Si no hay jugadores ni partidos, proceder con la eliminación
+    const [team] = await db
+      .delete(teams)
+      .where(eq(teams.id, id))
+      .returning();
+
+    if (!team) {
+      throw new Error(`Equipo ${id} no encontrado`);
     }
   }
 }

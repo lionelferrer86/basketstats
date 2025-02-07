@@ -57,6 +57,54 @@ export default function TeamsPage() {
     },
   });
 
+  const deleteTeam = useMutation({
+    mutationFn: async (teamId: number) => {
+      const res = await fetch(`/api/teams/${teamId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/teams"] });
+      toast({ title: "Equipo eliminado correctamente" });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al eliminar el equipo",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deletePlayer = useMutation({
+    mutationFn: async (playerId: number) => {
+      const res = await fetch(`/api/players/${playerId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/players"] });
+      toast({ title: "Jugador eliminado correctamente" });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al eliminar el jugador",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTeamName || !newTeamColor) {
@@ -70,6 +118,28 @@ export default function TeamsPage() {
       name: newTeamName,
       color: newTeamColor,
     });
+  };
+
+  const handleDeleteTeam = (team: Team) => {
+    const teamPlayers = players.filter(p => p.team === team.id.toString());
+    if (teamPlayers.length > 0) {
+      toast({
+        title: "No se puede eliminar el equipo",
+        description: "Primero debes eliminar todos los jugadores del equipo",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (confirm(`¿Estás seguro de que deseas eliminar el equipo ${team.name}?`)) {
+      deleteTeam.mutate(team.id);
+    }
+  };
+
+  const handleDeletePlayer = (player: Player) => {
+    if (confirm(`¿Estás seguro de que deseas eliminar al jugador ${player.name}?`)) {
+      deletePlayer.mutate(player.id);
+    }
   };
 
   const getTeamPlayers = (teamId: number) => {
@@ -142,13 +212,7 @@ export default function TeamsPage() {
                     variant="ghost"
                     size="sm"
                     className="hover:bg-red-100 hover:text-red-600"
-                    onClick={() => {
-                      // TODO: Implementar eliminación de equipo
-                      toast({
-                        title: "Próximamente",
-                        description: "La eliminación de equipos estará disponible pronto",
-                      });
-                    }}
+                    onClick={() => handleDeleteTeam(team)}
                   >
                     <Trash2 className="w-4 h-4" />
                   </Button>
@@ -160,9 +224,17 @@ export default function TeamsPage() {
                 {getTeamPlayers(team.id).map((player) => (
                   <div
                     key={player.id}
-                    className="flex justify-between items-center p-2 bg-gray-50 rounded"
+                    className="flex justify-between items-center p-2 bg-gray-50 rounded hover:bg-gray-100"
                   >
                     <span>#{player.number} {player.name}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDeletePlayer(player)}
+                      className="h-8 w-8 p-0 hover:bg-red-100 hover:text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
                 ))}
               </div>
