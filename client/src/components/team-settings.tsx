@@ -10,8 +10,10 @@ import { useState } from "react";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
+import { Trash2 } from "lucide-react";
+import type { Player } from "@shared/schema";
 
 interface TeamSettingsProps {
   onClose: () => void;
@@ -25,6 +27,19 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
   const [playerNumber, setPlayerNumber] = useState("");
   const [selectedTeam, setSelectedTeam] = useState<"home" | "away">("home");
   const { toast } = useToast();
+
+  // Obtener la lista de jugadores
+  const { data: players = [] } = useQuery<Player[]>({
+    queryKey: ["/api/players"],
+  });
+
+  // Filtrar y ordenar jugadores por equipo y número
+  const homeTeamPlayers = players
+    .filter(p => p.team === "1")
+    .sort((a, b) => a.number - b.number);
+  const awayTeamPlayers = players
+    .filter(p => p.team === "2")
+    .sort((a, b) => a.number - b.number);
 
   const addPlayer = useMutation({
     mutationFn: async (player: { name: string; number: number; team: string }) => {
@@ -54,6 +69,30 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
     },
   });
 
+  const deletePlayer = useMutation({
+    mutationFn: async (playerId: number) => {
+      const res = await fetch(`/api/players/${playerId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/players"] });
+      toast({ title: "Jugador eliminado correctamente" });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al eliminar jugador",
+        description: error.message,
+        variant: "destructive"
+      });
+    },
+  });
+
   const handleTeamSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setTeamNames({
@@ -75,8 +114,49 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
     addPlayer.mutate({
       name: playerName,
       number: parseInt(playerNumber),
-      team: selectedTeam
+      team: selectedTeam === "home" ? "1" : "2" // Assuming team 1 is home, team 2 is away. Adjust as needed.
     });
+  };
+
+  const handleDeletePlayer = (player: Player) => {
+    if (confirm(`¿Estás seguro de que deseas eliminar a ${player.name}?`)) {
+      deletePlayer.mutate(player.id);
+    }
+  };
+
+  const renderPlayerList = (players: Player[], teamType: string) => {
+    if (players.length === 0) {
+      return (
+        <div className="text-center py-4 text-gray-500">
+          No hay jugadores en este equipo
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-2 mt-4">
+        <h3 className="font-medium">Jugadores de {teamType}</h3>
+        {players.map((player) => (
+          <div
+            key={player.id}
+            className="flex items-center justify-between p-2 bg-gray-50 rounded-md"
+          >
+            <div className="flex items-center gap-2">
+              <span className="font-medium">#{player.number}</span>
+              <span>{player.name}</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => handleDeletePlayer(player)}
+              className="text-red-500 hover:text-red-700 hover:bg-red-100"
+            >
+              <Trash2 className="w-4 h-4" />
+            </Button>
+          </div>
+        ))}
+      </div>
+    );
   };
 
   return (
@@ -187,6 +267,12 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
                     className="w-full"
                   />
                 </div>
+
+                {/* Lista de jugadores del equipo local */}
+                {renderPlayerList(homeTeamPlayers, teamNames.home)}
+
+                {/* Lista de jugadores del equipo visitante */}
+                {renderPlayerList(awayTeamPlayers, teamNames.away)}
               </div>
 
               <div className="flex justify-end space-x-2">

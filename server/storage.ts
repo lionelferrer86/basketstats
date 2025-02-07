@@ -30,6 +30,7 @@ export interface IStorage {
   addGame(game: InsertGame): Promise<Game>;
   updateGameScore(gameId: number, homeScore: number, awayScore: number): Promise<Game>;
   updateGameStatus(gameId: number, status: string): Promise<Game>;
+  deletePlayer(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -228,6 +229,17 @@ export class DatabaseStorage implements IStorage {
       .returning();
 
     return updatedGame;
+  }
+
+  async deletePlayer(id: number): Promise<void> {
+    const [player] = await db
+      .delete(players)
+      .where(eq(players.id, id))
+      .returning();
+
+    if (!player) {
+      throw new Error(`Jugador ${id} no encontrado`);
+    }
   }
 }
 
