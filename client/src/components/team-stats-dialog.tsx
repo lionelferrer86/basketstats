@@ -80,8 +80,12 @@ function TeamTable({ players }: { players: Player[] }) {
 
 export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogProps) {
   const { teamNames, selectedTeams } = useTeamNames();
-  const homePlayers = players.filter(p => p.team === selectedTeams.home?.toString());
-  const awayPlayers = players.filter(p => p.team === selectedTeams.away?.toString());
+  const homePlayers = players
+    .filter(p => p.team === selectedTeams.home?.toString())
+    .sort((a, b) => a.number - b.number);
+  const awayPlayers = players
+    .filter(p => p.team === selectedTeams.away?.toString())
+    .sort((a, b) => a.number - b.number);
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -92,13 +96,13 @@ export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogPro
 
         <Tabs defaultValue="home" className="w-full">
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger 
+            <TabsTrigger
               value="home"
               className="data-[state=active]:bg-[#C9082A] data-[state=active]:text-white"
             >
               {teamNames.home}
             </TabsTrigger>
-            <TabsTrigger 
+            <TabsTrigger
               value="away"
               className="data-[state=active]:bg-[#17408B] data-[state=active]:text-white"
             >

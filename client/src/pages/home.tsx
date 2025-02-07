@@ -20,8 +20,13 @@ export default function Home() {
     refetchInterval: 1000
   });
 
-  const homePlayers = players.filter(p => p.team === selectedTeams.home?.toString());
-  const awayPlayers = players.filter(p => p.team === selectedTeams.away?.toString());
+  const homePlayers = players
+    .filter(p => p.team === selectedTeams.home?.toString())
+    .sort((a, b) => a.number - b.number);
+
+  const awayPlayers = players
+    .filter(p => p.team === selectedTeams.away?.toString())
+    .sort((a, b) => a.number - b.number);
 
   const hasPlayers = homePlayers.length > 0 || awayPlayers.length > 0;
 

@@ -192,7 +192,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
       (a.fouls >= MAX_FOULS && b.fouls >= MAX_FOULS) ||
       (a.fouls < MAX_FOULS && b.fouls < MAX_FOULS)
     ) {
-      return a.number - b.number;
+      return a.number - b.number; // Mantener el orden por número dentro de cada grupo
     }
     // Si solo uno está expulsado, ponerlo al final
     return a.fouls >= MAX_FOULS ? 1 : -1;
