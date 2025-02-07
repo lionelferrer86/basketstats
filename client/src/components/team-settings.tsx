@@ -150,7 +150,7 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
                 variant="ghost"
                 size="icon"
                 onClick={() => handleDeletePlayer(player)}
-                className="h-8 w-8 p-0 hover:bg-red-100 hover:text-red-600"
+                className="h-8 w-8 p-0 bg-red-100 hover:bg-red-200 text-red-600" // Added styles for better visibility
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
@@ -271,7 +271,7 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
                 </div>
 
                 <div className="flex justify-end">
-                  <Button 
+                  <Button
                     type="submit"
                     className={selectedTeam === "home" ? "bg-[#C9082A]" : "bg-[#17408B]"}
                   >
