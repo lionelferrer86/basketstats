@@ -15,7 +15,7 @@ export function NavBar() {
               className="flex items-center gap-2"
             >
               <Trophy className="h-4 w-4" />
-              Partidos
+              Partidos (v2)
             </Button>
           </Link>
           <Link href="/teams">
