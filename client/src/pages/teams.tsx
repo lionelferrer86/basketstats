@@ -13,12 +13,57 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
+
+interface DeleteConfirmationProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  title: string;
+  description: string;
+}
+
+function DeleteConfirmationDialog({
+  isOpen,
+  onClose,
+  onConfirm,
+  title,
+  description,
+}: DeleteConfirmationProps) {
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              onConfirm();
+              onClose();
+            }}
+          >
+            Eliminar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default function TeamsPage() {
   const [newTeamName, setNewTeamName] = useState("");
   const [newTeamColor, setNewTeamColor] = useState("#000000");
   const [selectedTeam, setSelectedTeam] = useState<{ id: number; color: string; name: string } | null>(null);
+  const [deleteTeamConfirm, setDeleteTeamConfirm] = useState<Team | null>(null);
+  const [deletePlayerConfirm, setDeletePlayerConfirm] = useState<Player | null>(null);
   const { toast } = useToast();
 
   const { data: teams = [] } = useQuery<Team[]>({
@@ -71,6 +116,7 @@ export default function TeamsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/teams"] });
       toast({ title: "Equipo eliminado correctamente" });
+      setDeleteTeamConfirm(null); //added
     },
     onError: (error: Error) => {
       toast({
@@ -78,6 +124,7 @@ export default function TeamsPage() {
         description: error.message,
         variant: "destructive",
       });
+      setDeleteTeamConfirm(null); //added
     },
   });
 
@@ -95,6 +142,7 @@ export default function TeamsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/players"] });
       toast({ title: "Jugador eliminado correctamente" });
+      setDeletePlayerConfirm(null); //added
     },
     onError: (error: Error) => {
       toast({
@@ -102,6 +150,7 @@ export default function TeamsPage() {
         description: error.message,
         variant: "destructive",
       });
+      setDeletePlayerConfirm(null); //added
     },
   });
 
@@ -130,16 +179,11 @@ export default function TeamsPage() {
       });
       return;
     }
-
-    if (confirm(`¿Estás seguro de que deseas eliminar el equipo ${team.name}?`)) {
-      deleteTeam.mutate(team.id);
-    }
+    setDeleteTeamConfirm(team);
   };
 
   const handleDeletePlayer = (player: Player) => {
-    if (confirm(`¿Estás seguro de que deseas eliminar al jugador ${player.name}?`)) {
-      deletePlayer.mutate(player.id);
-    }
+    setDeletePlayerConfirm(player);
   };
 
   const getTeamPlayers = (teamId: number) => {
@@ -258,6 +302,24 @@ export default function TeamsPage() {
             )}
           </DialogContent>
         </Dialog>
+
+        {/* Diálogo de confirmación para eliminar equipo */}
+        <DeleteConfirmationDialog
+          isOpen={!!deleteTeamConfirm}
+          onClose={() => setDeleteTeamConfirm(null)}
+          onConfirm={() => deleteTeamConfirm && deleteTeam.mutate(deleteTeamConfirm.id)}
+          title="Eliminar Equipo"
+          description={`¿Estás seguro de que deseas eliminar el equipo ${deleteTeamConfirm?.name}?`}
+        />
+
+        {/* Diálogo de confirmación para eliminar jugador */}
+        <DeleteConfirmationDialog
+          isOpen={!!deletePlayerConfirm}
+          onClose={() => setDeletePlayerConfirm(null)}
+          onConfirm={() => deletePlayerConfirm && deletePlayer.mutate(deletePlayerConfirm.id)}
+          title="Eliminar Jugador"
+          description={`¿Estás seguro de que deseas eliminar al jugador ${deletePlayerConfirm?.name}?`}
+        />
       </div>
     </div>
   );
