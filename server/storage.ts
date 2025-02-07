@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { 
   teams, players, gameEvents, games,
   type Team, type InsertTeam,
@@ -42,8 +42,10 @@ export class DatabaseStorage implements IStorage {
       const [player] = await db
         .select()
         .from(players)
-        .where(eq(players.number, id))
-        .where(eq(players.team, team));
+        .where(and(
+          eq(players.number, id),
+          eq(players.team, team)
+        ));
       return player;
     }
     const [player] = await db
