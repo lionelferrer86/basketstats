@@ -35,14 +35,14 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
 
   // Filtrar y ordenar jugadores por equipo y número
   const homeTeamPlayers = players
-    .filter(p => p.team === "1")
+    .filter(p => p.team === 1) // Usando el número directamente
     .sort((a, b) => a.number - b.number);
   const awayTeamPlayers = players
-    .filter(p => p.team === "2")
+    .filter(p => p.team === 2) // Usando el número directamente
     .sort((a, b) => a.number - b.number);
 
   const addPlayer = useMutation({
-    mutationFn: async (player: { name: string; number: number; team: string }) => {
+    mutationFn: async (player: { name: string; number: number; team: number }) => {
       const res = await fetch("/api/players", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -114,7 +114,7 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
     addPlayer.mutate({
       name: playerName,
       number: parseInt(playerNumber),
-      team: selectedTeam === "home" ? "1" : "2"
+      team: selectedTeam === "home" ? 1 : 2 // Usando números directamente
     });
   };
 
@@ -124,39 +124,37 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
     }
   };
 
-  const renderPlayerList = (players: Player[], teamType: string) => {
+  const renderPlayerList = (players: Player[], teamName: string) => {
     if (players.length === 0) {
       return (
-        <div className="text-center py-4 text-gray-500">
+        <div className="text-center py-2 text-gray-500">
           No hay jugadores en este equipo
         </div>
       );
     }
 
     return (
-      <div className="space-y-2 mt-4">
-        <h3 className="font-medium">Jugadores de {teamType}</h3>
-        <div className="space-y-2">
-          {players.map((player) => (
-            <div
-              key={player.id}
-              className="flex items-center justify-between p-2 bg-gray-50 rounded-md hover:bg-gray-100"
-            >
-              <div className="flex items-center gap-2">
-                <span className="font-medium">#{player.number}</span>
-                <span>{player.name}</span>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => handleDeletePlayer(player)}
-                className="h-8 w-8 p-0 bg-red-100 hover:bg-red-200 text-red-600" // Added styles for better visibility
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+      <div className="space-y-2">
+        <h3 className="font-medium">Jugadores de {teamName}</h3>
+        {players.map((player) => (
+          <div
+            key={player.id}
+            className="flex items-center justify-between p-2 bg-gray-50 rounded-md"
+          >
+            <div className="flex items-center gap-2">
+              <span className="font-medium">#{player.number}</span>
+              <span>{player.name}</span>
             </div>
-          ))}
-        </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => handleDeletePlayer(player)}
+              className="hover:bg-red-100 hover:text-red-600"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        ))}
       </div>
     );
   };

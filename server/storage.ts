@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { eq, and, or } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { 
   teams, players, gameEvents, games, gamePlayers,
   type Team, type InsertTeam,
@@ -11,7 +11,7 @@ import {
 
 export interface IStorage {
   getPlayers(): Promise<Player[]>;
-  getPlayer(id: number, team?: string): Promise<Player | undefined>;
+  getPlayer(id: number, team?: number): Promise<Player | undefined>;
   addPlayer(player: InsertPlayer): Promise<Player>;
   updatePlayerStats(
     playerId: number,
@@ -43,14 +43,14 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(players);
   }
 
-  async getPlayer(id: number, team?: string): Promise<Player | undefined> {
+  async getPlayer(id: number, team?: number): Promise<Player | undefined> {
     if (team) {
       const [player] = await db
         .select()
         .from(players)
         .where(and(
           eq(players.number, id),
-          eq(players.team, parseInt(team)) // Convertir el ID del equipo a número
+          eq(players.team, team) 
         ));
       return player;
     }
@@ -84,7 +84,7 @@ export class DatabaseStorage implements IStorage {
         originalPlayerId: player.id,
         name: player.name,
         number: player.number,
-        team: player.team, // Ya es un número entero
+        team: player.team, 
         points: 0,
         twoPointShots: 0,
         threePointShots: 0,
@@ -103,7 +103,7 @@ export class DatabaseStorage implements IStorage {
       .from(players)
       .where(and(
         eq(players.number, player.number),
-        eq(players.team, parseInt(player.team.toString())) // Asegurar que team sea número
+        eq(players.team, player.team)
       ));
 
     if (existingPlayers.length > 0) {
@@ -113,8 +113,9 @@ export class DatabaseStorage implements IStorage {
     const [newPlayer] = await db
       .insert(players)
       .values({
-        ...player,
-        team: parseInt(player.team.toString()), // Asegurar que team sea número
+        name: player.name,
+        number: player.number,
+        team: player.team,
         points: 0,
         twoPointShots: 0,
         threePointShots: 0,
@@ -173,7 +174,7 @@ export class DatabaseStorage implements IStorage {
     // Obtener o crear el game_player correspondiente
     const gamePlayer = await this.getOrCreateGamePlayer(event.playerId, event.gameId);
 
-    const isHome = gamePlayer.team === game.homeTeamId.toString();
+    const isHome = gamePlayer.team === game.homeTeamId;
     const teamType = isHome ? "Local" : "Visitante";
 
     let eventType = `${teamType}: ${gamePlayer.name} `;
@@ -305,16 +306,12 @@ export class DatabaseStorage implements IStorage {
       const allPlayers = await this.getPlayers();
       console.log('Jugadores encontrados:', allPlayers.length);
 
-      // Asegurarnos de que los IDs de equipo sean strings para la comparación
-      const homeTeamId = game.homeTeamId.toString();
-      const awayTeamId = game.awayTeamId.toString();
 
-      // Filtrar jugadores por equipo usando el ID del equipo como string
-      const homePlayers = allPlayers.filter(p => p.team === homeTeamId);
-      const awayPlayers = allPlayers.filter(p => p.team === awayTeamId);
+      const homePlayers = allPlayers.filter(p => p.team === game.homeTeamId);
+      const awayPlayers = allPlayers.filter(p => p.team === game.awayTeamId);
 
-      console.log(`Jugadores locales (${homeTeamId}):`, homePlayers.length);
-      console.log(`Jugadores visitantes (${awayTeamId}):`, awayPlayers.length);
+      console.log(`Jugadores locales (${game.homeTeamId}):`, homePlayers.length);
+      console.log(`Jugadores visitantes (${game.awayTeamId}):`, awayPlayers.length);
 
       // Crear game_players para todos los jugadores activos
       const allGamePlayers = [...homePlayers, ...awayPlayers];
@@ -383,7 +380,7 @@ export class DatabaseStorage implements IStorage {
     const teamPlayers = await db
       .select()
       .from(players)
-      .where(eq(players.team, id.toString()));
+      .where(eq(players.team, id));
 
     if (teamPlayers.length > 0) {
       throw new Error("No se puede eliminar un equipo que tiene jugadores asignados");
