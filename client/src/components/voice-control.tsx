@@ -314,12 +314,11 @@ export function VoiceControl() {
               <span>Grabando{isProcessing ? " y procesando..." : "..."}</span>
               {isProcessing && <div className="animate-spin h-4 w-4 border-2 border-[#C9082A] border-t-transparent rounded-full" />}
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-1.5">
+            <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
               <div
-                className="bg-[#C9082A] h-1.5 rounded-full transition-all duration-100"
+                className={`h-full bg-[#C9082A] ${isRecording ? 'animate-progress' : ''}`}
                 style={{
-                  width: isRecording ? "100%" : "0%",
-                  transition: "width 5s linear"
+                  width: '0%'
                 }}
               />
             </div>
