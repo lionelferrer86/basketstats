@@ -231,7 +231,7 @@ export function VoiceControl() {
           mediaRecorderRef.current.stop();
           setIsRecording(false);
         }
-      }, 3000);
+      }, 5000);
 
       toast({
         title: "Control de voz activado",
@@ -322,7 +322,7 @@ export function VoiceControl() {
                   className="bg-[#C9082A] h-1.5 rounded-full transition-all duration-100"
                   style={{
                     width: isRecording ? "100%" : "0%",
-                    transition: "width 3s linear"
+                    transition: "width 5s linear"
                   }}
                 />
               </div>
