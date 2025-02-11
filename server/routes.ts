@@ -251,6 +251,17 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  app.post("/api/games/:id/finish", async (req, res) => {
+    try {
+      const game = await storage.updateGameStatus(parseInt(req.params.id), "finished");
+      res.json(game);
+    } catch (error: any) {
+      res.status(500).json({ 
+        message: error.message || "Error al finalizar el juego" 
+      });
+    }
+  });
+
   app.delete("/api/players/:id", async (req, res) => {
     const playerId = parseInt(req.params.id);
     try {
