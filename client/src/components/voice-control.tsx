@@ -120,16 +120,27 @@ export function VoiceControl() {
     try {
       setIsProcessing(true);
       const audioBlob = new Blob(audioBufferRef.current, {
-        type: mediaRecorderRef.current?.mimeType || 'audio/webm'
+        type: 'audio/webm'  // Asegurar que el tipo sea audio/webm
       });
       audioBufferRef.current = []; // Reset buffer
 
-      console.log("Procesando segmento de audio, tamaño:", audioBlob.size);
+      console.log("Procesando segmento de audio:", {
+        size: audioBlob.size,
+        type: audioBlob.type,
+        chunks: audioBufferRef.current.length
+      });
+
       const formData = new FormData();
       formData.append('file', audioBlob, 'audio.webm');
       formData.append('model', 'whisper-1');
       formData.append('language', 'es');
       formData.append('response_format', 'json');
+
+      console.log("Enviando audio a OpenAI:", {
+        blobType: audioBlob.type,
+        blobSize: audioBlob.size,
+        formDataEntries: Array.from(formData.entries()).map(([key]) => key)
+      });
 
       setCommandDebug({
         transcription: "Transcribiendo...",
@@ -138,7 +149,6 @@ export function VoiceControl() {
         audioBlob
       });
 
-      console.log("Enviando audio a OpenAI para transcripción...");
       const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
         method: 'POST',
         headers: {
@@ -287,14 +297,13 @@ export function VoiceControl() {
       source.connect(analyser);
 
       const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-          ? 'audio/webm;codecs=opus'
-          : 'audio/webm'
+        mimeType: 'audio/webm',  // Usar formato webm sin especificar codec
       });
 
       console.log("MediaRecorder configurado con:", {
         mimeType: mediaRecorder.mimeType,
-        state: mediaRecorder.state
+        state: mediaRecorder.state,
+        supportedMimeTypes: MediaRecorder.isTypeSupported('audio/webm')
       });
 
       // Variables para detectar pausas naturales en el habla
@@ -331,6 +340,10 @@ export function VoiceControl() {
 
       mediaRecorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
+          console.log("Chunk de audio recibido:", {
+            size: event.data.size,
+            type: event.data.type
+          });
           audioBufferRef.current.push(event.data);
         }
       };
