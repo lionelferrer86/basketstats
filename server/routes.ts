@@ -378,8 +378,8 @@ export function registerRoutes(app: Express): Server {
 
       // Registrar el evento de fin de cuarto
       await storage.addEvent({
-        playerId: 0, // Evento del sistema
-        team: "0", // Evento del sistema
+        playerId: null, // Evento del sistema
+        team: null, // Evento del sistema
         eventType: `Fin del ${quarterDescription}`,
         gameId: game.id
       });

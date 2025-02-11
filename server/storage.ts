@@ -131,46 +131,51 @@ export class DatabaseStorage implements IStorage {
       throw new Error("No se pueden registrar eventos en un juego finalizado");
     }
 
-    const player = await this.getPlayer(event.playerId);
-    if (!player) throw new Error(`Jugador ${event.playerId} no encontrado`);
+    let eventType = event.eventType;
 
-    const isHome = parseInt(player.team) === game.homeTeamId;
-    const teamType = isHome ? "Local" : "Visitante";
+    // Si hay un jugador asociado al evento
+    if (event.playerId) {
+      const player = await this.getPlayer(event.playerId);
+      if (!player) throw new Error(`Jugador ${event.playerId} no encontrado`);
 
-    let eventType = `${teamType}: ${player.name} `;
-    if (event.points) {
-      eventType += `anotó ${event.points} puntos`;
-      const isTwoPointer = event.points === 2;
-      const isThreePointer = event.points === 3;
+      const isHome = parseInt(player.team) === game.homeTeamId;
+      const teamType = isHome ? "Local" : "Visitante";
 
-      // Actualizar estadísticas del jugador
-      await this.updatePlayerStats(
-        player.id,
-        event.points,
-        undefined,
-        undefined,
-        isTwoPointer,
-        isThreePointer
-      );
+      eventType = `${teamType}: ${player.name} `;
+      if (event.points) {
+        eventType += `anotó ${event.points} puntos`;
+        const isTwoPointer = event.points === 2;
+        const isThreePointer = event.points === 3;
 
-      // Actualizar el marcador del juego
-      if (isHome) {
-        await this.updateGameScore(game.id, game.homeScore + event.points, game.awayScore);
+        // Actualizar estadísticas del jugador
+        await this.updatePlayerStats(
+          player.id,
+          event.points,
+          undefined,
+          undefined,
+          isTwoPointer,
+          isThreePointer
+        );
+
+        // Actualizar el marcador del juego
+        if (isHome) {
+          await this.updateGameScore(game.id, game.homeScore + event.points, game.awayScore);
+        } else {
+          await this.updateGameScore(game.id, game.homeScore, game.awayScore + event.points);
+        }
+      } else if (event.eventType.toLowerCase().includes('rebote')) {
+        eventType += 'capturó un rebote';
+        await this.updatePlayerStats(player.id, undefined, 1);
+      } else if (event.eventType.toLowerCase().includes('asistencia')) {
+        eventType += 'dio una asistencia';
+        await this.updatePlayerStats(player.id, undefined, undefined, 1);
+      } else if (event.eventType.toLowerCase().includes('falta')) {
+        const updatedPlayer = await this.updatePlayerStats(player.id, undefined, undefined, undefined, undefined, undefined, 1);
+        const numFaltas = updatedPlayer.fouls;
+        eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
       } else {
-        await this.updateGameScore(game.id, game.homeScore, game.awayScore + event.points);
+        eventType += event.eventType;
       }
-    } else if (event.eventType.toLowerCase().includes('rebote')) {
-      eventType += 'capturó un rebote';
-      await this.updatePlayerStats(player.id, undefined, 1);
-    } else if (event.eventType.toLowerCase().includes('asistencia')) {
-      eventType += 'dio una asistencia';
-      await this.updatePlayerStats(player.id, undefined, undefined, 1);
-    } else if (event.eventType.toLowerCase().includes('falta')) {
-      const updatedPlayer = await this.updatePlayerStats(player.id, undefined, undefined, undefined, undefined, undefined, 1);
-      const numFaltas = updatedPlayer.fouls;
-      eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
-    } else {
-      eventType += event.eventType;
     }
 
     const [newEvent] = await db

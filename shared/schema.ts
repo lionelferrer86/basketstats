@@ -38,7 +38,7 @@ export const games = pgTable("games", {
 
 export const gameEvents = pgTable("game_events", {
   id: serial("id").primaryKey(),
-  playerId: integer("player_id").notNull(),
+  playerId: integer("player_id"),
   team: text("team"),
   eventType: text("event_type").notNull(),
   points: integer("points").default(0),
