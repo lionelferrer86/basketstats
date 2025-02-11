@@ -306,29 +306,40 @@ export function VoiceControl() {
 
       let silenceStart: number | null = null;
       let recordingTimeout: NodeJS.Timeout;
-      const SILENCE_THRESHOLD = -50; // dB
-      const SILENCE_DURATION = 800; // ms
+      const SILENCE_THRESHOLD = -35; // dB - Ajustado para ser más sensible
+      const SILENCE_DURATION = 500; // ms - Reducido para una detección más rápida
+      const MIN_RECORDING_TIME = 300; // ms - Tiempo mínimo de grabación
+      let recordingStartTime = Date.now();
 
       // Function to detect silence
       const detectSilence = () => {
         const dataArray = new Float32Array(analyser.frequencyBinCount);
         analyser.getFloatTimeDomainData(dataArray);
 
-        // Calculate RMS value
-        let rms = 0;
+        // Calculate RMS value with mejor precisión
+        let sumSquares = 0;
         for (let i = 0; i < dataArray.length; i++) {
-          rms += dataArray[i] * dataArray[i];
+          sumSquares += dataArray[i] * dataArray[i];
         }
-        rms = Math.sqrt(rms / dataArray.length);
+        const rms = Math.sqrt(sumSquares / dataArray.length);
+        const db = 20 * Math.log10(Math.max(rms, 1e-10)); // Evitar log(0)
 
-        // Convert to dB
-        const db = 20 * Math.log10(rms);
+        // Log para debug
+        console.log("Nivel de audio:", {
+          rms: rms.toFixed(4),
+          db: db.toFixed(1),
+          isSilent: db < SILENCE_THRESHOLD
+        });
+
+        const currentTime = Date.now();
+        const recordingDuration = currentTime - recordingStartTime;
 
         if (db < SILENCE_THRESHOLD) {
           if (!silenceStart) {
-            silenceStart = Date.now();
-          } else if (Date.now() - silenceStart > SILENCE_DURATION) {
-            console.log("Silencio detectado, deteniendo grabación");
+            silenceStart = currentTime;
+          } else if (currentTime - silenceStart > SILENCE_DURATION && recordingDuration > MIN_RECORDING_TIME) {
+            console.log("Silencio detectado por:", currentTime - silenceStart, "ms");
+            console.log("Duración de la grabación:", recordingDuration, "ms");
             stopRecording();
             return;
           }
@@ -377,6 +388,7 @@ export function VoiceControl() {
 
       mediaRecorderRef.current = mediaRecorder;
       mediaRecorderRef.current.start();
+      recordingStartTime = Date.now();
       setIsRecording(true);
 
       // Iniciar detección de silencio
