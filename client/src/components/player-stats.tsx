@@ -81,6 +81,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   // Filter players by team
   const displayPlayers = players.filter(p => {
     if (!p) return false;
+    console.log('Filtering player:', p, 'for team:', teamId);
     return p.team === teamId?.toString();
   });
 
@@ -91,6 +92,10 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
       g.homeTeamId === selectedTeams.home &&
       g.awayTeamId === selectedTeams.away
     );
+
+  console.log('Active game:', activeGame);
+  console.log('Players before filter:', players);
+  console.log('Players after filter:', displayPlayers);
 
   const isGameFinished = activeGame?.status === "finished";
 

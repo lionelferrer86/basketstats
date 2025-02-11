@@ -398,10 +398,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getGamePlayers(gameId: number): Promise<GamePlayer[]> {
-    return await db
+    console.log(`Getting players for game ${gameId}`);
+    const players = await db
       .select()
       .from(gamePlayers)
       .where(eq(gamePlayers.gameId, gameId));
+
+    console.log(`Found ${players.length} players for game ${gameId}`);
+    console.log('Player details:', players);
+    return players;
   }
   async getTeam(id: number): Promise<Team | undefined> {
     const [team] = await db
