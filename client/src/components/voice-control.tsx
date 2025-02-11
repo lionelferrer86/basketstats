@@ -11,9 +11,9 @@ import AudioRecorder from 'audio-recorder-polyfill';
 // Configurar el polyfill para navegadores que no soporten MediaRecorder
 window.MediaRecorder = AudioRecorder;
 
-const SILENCE_THRESHOLD = -45; // dB (menos restrictivo)
-const SILENCE_DURATION = 1000; // ms (más rápido)
-const MIN_RECORDING_DURATION = 500; // ms (evitar grabaciones muy cortas)
+const SILENCE_THRESHOLD = -40; // dB (menos restrictivo)
+const SILENCE_DURATION = 750; // ms (más rápido)
+const MIN_RECORDING_DURATION = 300; // ms (permitir grabaciones más cortas)
 
 export function VoiceControl() {
   const [isRecording, setIsRecording] = useState(false);
@@ -146,17 +146,24 @@ export function VoiceControl() {
         throw new Error("La interpretación no contiene toda la información necesaria");
       }
 
-      // Verificar si el jugador existe antes de procesar el comando
-      const verifyPlayerResponse = await fetch(`/api/players/${interpretation.playerId}`);
-      if (!verifyPlayerResponse.ok) {
+      // Buscar el jugador en la lista de jugadores del juego actual
+      const players = await queryClient.fetchQuery({ 
+        queryKey: [`/api/games/${activeGame?.id}/players`]
+      });
+
+      const player = players.find(p => 
+        p.number === interpretation.playerId && 
+        p.team === interpretation.team
+      );
+
+      if (!player) {
         throw new Error(`No se encontró el jugador número ${interpretation.playerId}`);
       }
-      const player = await verifyPlayerResponse.json();
 
       // Emular la misma estructura que usan los botones
       await addEvent.mutateAsync({
         player: {
-          id: interpretation.playerId,
+          id: player.id,
           team: interpretation.team
         },
         eventType: interpretation.eventType,
