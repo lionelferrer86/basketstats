@@ -26,22 +26,36 @@ export function CreateGameForm() {
 
   const createGame = useMutation({
     mutationFn: async (data: { homeTeamId: number; awayTeamId: number }) => {
-      const res = await fetch("/api/games", {
+      // Primero creamos el juego en estado 'pending'
+      const createRes = await fetch("/api/games", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...data,
-          status: "in_progress",
-          homeScore: 0,
-          awayScore: 0
+          status: "pending"
         }),
       });
 
-      if (!res.ok) {
-        const error = await res.json();
+      if (!createRes.ok) {
+        const error = await createRes.json();
         throw new Error(error.message);
       }
-      return res.json();
+
+      const game = await createRes.json();
+
+      // Luego actualizamos el estado a 'in_progress'
+      const updateRes = await fetch(`/api/games/${game.id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "in_progress" }),
+      });
+
+      if (!updateRes.ok) {
+        const error = await updateRes.json();
+        throw new Error(error.message);
+      }
+
+      return game;
     },
     onSuccess: (game) => {
       queryClient.invalidateQueries({ queryKey: ["/api/games"] });
