@@ -61,14 +61,12 @@ export default function GameView() {
     return <div className="p-8 text-center">Error: No se encontró el partido</div>;
   }
 
-  // Debug log to check values and types
+  // Debug log to check values
   console.log('Debug values:', {
     currentGame: {
       id: currentGame.id,
       homeTeamId: currentGame.homeTeamId,
       awayTeamId: currentGame.awayTeamId,
-      typeHomeTeamId: typeof currentGame.homeTeamId,
-      typeAwayTeamId: typeof currentGame.awayTeamId
     },
     teams: teams.map(t => ({
       id: t.id,
@@ -77,7 +75,7 @@ export default function GameView() {
     }))
   });
 
-  // Find the teams (using strict equality)
+  // Find the teams using strict comparison
   const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
   const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
 
