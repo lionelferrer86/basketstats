@@ -56,7 +56,7 @@ export function VoiceControl() {
         throw new Error("No hay un juego activo");
       }
 
-      console.log("Creando evento:", {
+      console.log("Creando evento con datos:", {
         playerId,
         team,
         eventType,
@@ -92,6 +92,7 @@ export function VoiceControl() {
       queryClient.invalidateQueries({ queryKey: [`/api/games/${activeGame?.id}`] });
     },
     onError: (error: Error) => {
+      console.error("Error en addEvent:", error);
       toast({
         title: "Error al registrar evento",
         description: error.message,
@@ -153,30 +154,55 @@ export function VoiceControl() {
         throw new Error("No se pudo interpretar el comando de voz");
       }
 
+      // Verificamos que tengamos todos los datos necesarios
+      if (!interpretation.playerId || !interpretation.team || !interpretation.eventType) {
+        console.error("Interpretación incompleta:", interpretation);
+        throw new Error("La interpretación no contiene toda la información necesaria");
+      }
+
+      // Convertir playerId a número si viene como string
+      const numericPlayerId = typeof interpretation.playerId === 'string' 
+        ? parseInt(interpretation.playerId) 
+        : interpretation.playerId;
+
       // Verificar que el jugador existe en el juego actual
       const player = players.find(p => 
-        p.number === interpretation.playerId && 
+        p.number === numericPlayerId && 
         p.team === (interpretation.team === 'home' ? selectedTeams.home?.toString() : selectedTeams.away?.toString())
       );
 
       if (!player) {
-        throw new Error(`No se encontró el jugador número ${interpretation.playerId} en el equipo indicado`);
+        console.error("Jugador no encontrado:", {
+          playerId: numericPlayerId,
+          team: interpretation.team,
+          availablePlayers: players
+        });
+        throw new Error(`No se encontró el jugador número ${numericPlayerId} en el equipo indicado`);
       }
+
+      console.log("Jugador encontrado:", player);
 
       // Convertir el equipo al formato correcto (ID como string)
       const teamId = interpretation.team === 'home' ? 
         selectedTeams.home?.toString() : 
         selectedTeams.away?.toString();
 
+      if (!teamId) {
+        throw new Error("Error al determinar el ID del equipo");
+      }
+
       // Crear el evento usando el ID correcto del jugador
-      await addEvent.mutateAsync({
+      const eventData = {
         playerId: player.id,
         team: teamId,
         eventType: interpretation.eventType,
         points: interpretation.points,
         rebounds: interpretation.rebounds,
         assists: interpretation.assists
-      });
+      };
+
+      console.log("Enviando evento:", eventData);
+      await addEvent.mutateAsync(eventData);
 
       // Generar mensaje descriptivo
       let description = "";
