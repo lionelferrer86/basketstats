@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
-import type { Game, GamePlayer } from "@shared/schema";
+import type { Game, GamePlayer, Team } from "@shared/schema";
 import { PlayerStats } from "@/components/player-stats";
 import { VoiceControl } from "@/components/voice-control";
 import { TeamStatsDialog } from "@/components/team-stats-dialog";
@@ -21,8 +21,8 @@ export default function GameView() {
     enabled: !!id,
   });
 
-  // Get teams
-  const { data: teams = [] } = useQuery<any>({
+  // Get teams with proper typing
+  const { data: teams = [] } = useQuery<Team[]>({
     queryKey: ["/api/teams"],
   });
 
@@ -34,8 +34,8 @@ export default function GameView() {
 
   useEffect(() => {
     if (currentGame && teams.length > 0) {
-      const homeTeam = teams.find((t: any) => t.id === currentGame.homeTeamId);
-      const awayTeam = teams.find((t: any) => t.id === currentGame.awayTeamId);
+      const homeTeam = teams.find((t) => t.id === currentGame.homeTeamId);
+      const awayTeam = teams.find((t) => t.id === currentGame.awayTeamId);
 
       if (homeTeam && awayTeam) {
         setTeamNames({
@@ -66,6 +66,13 @@ export default function GameView() {
     .filter(p => p.name && p.number)
     .sort((a, b) => a.number - b.number);
 
+  const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
+  const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
+
+  if (!homeTeam || !awayTeam) {
+    return <div className="p-8 text-center">Error: No se encontraron los equipos</div>;
+  }
+
   return (
     <div className="min-h-screen bg-[#F4F4F4] pb-8">
       <div className="container mx-auto px-4 py-8">
@@ -89,7 +96,8 @@ export default function GameView() {
             </div>
 
             <div className="space-y-4">
-              <h2 className="text-xl font-bold">{teamNames.home}</h2>
+              <h2 className="text-xl font-bold text-[#333333]">{homeTeam.name}</h2>
+              <div className="w-8 h-8 rounded-full mb-2" style={{ backgroundColor: homeTeam.color }} />
               <PlayerStats
                 players={homePlayers}
                 gameId={currentGame.id}
@@ -97,7 +105,8 @@ export default function GameView() {
             </div>
 
             <div className="space-y-4">
-              <h2 className="text-xl font-bold">{teamNames.away}</h2>
+              <h2 className="text-xl font-bold text-[#333333]">{awayTeam.name}</h2>
+              <div className="w-8 h-8 rounded-full mb-2" style={{ backgroundColor: awayTeam.color }} />
               <PlayerStats
                 players={awayPlayers}
                 gameId={currentGame.id}
