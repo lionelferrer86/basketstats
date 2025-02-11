@@ -214,6 +214,14 @@ export function registerRoutes(app: Express): Server {
       res.status(404).json({ message: "Juego no encontrado" });
       return;
     }
+
+    // Si el juego está pendiente, iniciarlo automáticamente
+    if (game.status === "pending") {
+      const updatedGame = await storage.updateGameStatus(game.id, "in_progress");
+      res.json(updatedGame);
+      return;
+    }
+
     res.json(game);
   });
 

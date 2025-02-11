@@ -12,17 +12,17 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import type { Player, Game } from "@shared/schema";
+import type { GamePlayer, Game } from "@shared/schema";
 import { useTeamNames } from "@/contexts/TeamContext";
 
 interface PlayerStatsProps {
-  players: Player[];
+  players: GamePlayer[];
   gameId?: number;
   teamId?: number;
 }
 
 function StatsDialog({ player, isOpen, onClose }: {
-  player: Player;
+  player: GamePlayer;
   isOpen: boolean;
   onClose: () => void;
 }) {
@@ -69,7 +69,7 @@ function StatsDialog({ player, isOpen, onClose }: {
 
 export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   const { toast } = useToast();
-  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
+  const [selectedPlayer, setSelectedPlayer] = useState<GamePlayer | null>(null);
   const MAX_FOULS = 5;
   const { selectedTeams } = useTeamNames();
 
@@ -78,14 +78,15 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   });
 
   // Filter players by team
-  const teamPlayers = players.filter(p => p.team === teamId?.toString());
+  const teamPlayers = players.filter(p => teamId && p.team === teamId.toString());
 
   // Find active game based on gameId or selected teams
   const activeGame = gameId
     ? games.find(g => g.id === gameId)
     : games.find(g =>
       g.homeTeamId === selectedTeams.home &&
-      g.awayTeamId === selectedTeams.away
+      g.awayTeamId === selectedTeams.away &&
+      g.status === "in_progress"
     );
 
   const isGameFinished = activeGame?.status === "finished";
@@ -98,7 +99,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
       rebounds,
       assists,
     }: {
-      player: Player;
+      player: GamePlayer;
       eventType: string;
       points?: number;
       rebounds?: number;
@@ -116,7 +117,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          playerId: player.id,
+          playerId: player.originalPlayerId,
           team: player.team,
           eventType,
           points,
@@ -133,7 +134,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/players"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "players"] });
       queryClient.invalidateQueries({ queryKey: ["/api/games"] });
     },
     onError: (error: Error) => {
