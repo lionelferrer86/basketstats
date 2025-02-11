@@ -13,19 +13,10 @@ import { queryClient } from "@/lib/queryClient";
 import { useTeamNames } from "@/contexts/TeamContext";
 import type { Game, Player } from "@shared/schema";
 
-interface CommandDebug {
-  transcription: string;
-  interpretation: any;
-  status: 'pending' | 'success' | 'error';
-  error?: string;
-  audioBlob?: Blob;
-}
-
 export function VoiceControl() {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
-  const [commandDebug, setCommandDebug] = useState<CommandDebug | null>(null);
   const [showErrorDialog, setShowErrorDialog] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -94,12 +85,10 @@ export function VoiceControl() {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
       queryClient.invalidateQueries({ queryKey: [`/api/games/${activeGame?.id}/players`] });
       queryClient.invalidateQueries({ queryKey: [`/api/games/${activeGame?.id}`] });
-      setCommandDebug(prev => prev ? { ...prev, status: 'success' } : null);
     },
     onError: (error: Error) => {
       setErrorMessage(error.message);
       setShowErrorDialog(true);
-      setCommandDebug(prev => prev ? { ...prev, status: 'error', error: error.message } : null);
     }
   });
 
@@ -118,13 +107,6 @@ export function VoiceControl() {
       formData.append('model', 'whisper-1');
       formData.append('language', 'es');
       formData.append('response_format', 'json');
-
-      setCommandDebug({
-        transcription: "Transcribiendo...",
-        interpretation: null,
-        status: 'pending',
-        audioBlob
-      });
 
       const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
         method: 'POST',
@@ -149,12 +131,6 @@ export function VoiceControl() {
         throw new Error("La orden es demasiado corta, por favor intenta de nuevo");
       }
 
-      setCommandDebug(prev => ({
-        ...prev!,
-        transcription: transcription.text,
-        status: 'pending'
-      }));
-
       const interpretResponse = await fetch("/api/interpret-command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -174,8 +150,6 @@ export function VoiceControl() {
       if (!interpretation || !interpretation.playerId || !interpretation.eventType) {
         throw new Error("No se pudo interpretar la orden correctamente. Por favor, intenta de nuevo con más claridad.");
       }
-
-      setCommandDebug(prev => prev ? { ...prev, interpretation } : null);
 
       const numericPlayerId = typeof interpretation.playerId === 'string'
         ? parseInt(interpretation.playerId)
@@ -217,11 +191,6 @@ export function VoiceControl() {
     } catch (error: any) {
       setErrorMessage(error.message);
       setShowErrorDialog(true);
-      setCommandDebug(prev => prev ? {
-        ...prev,
-        status: 'error',
-        error: error.message
-      } : null);
     } finally {
       setIsProcessing(false);
     }
@@ -340,9 +309,9 @@ export function VoiceControl() {
             <h2 className="text-lg font-bold">Control de Voz</h2>
             <button
               onClick={toggleRecording}
-              className={`p-2 rounded-full transition-all duration-200 ${
+              className={`p-2 rounded-full transition-colors ${
                 isRecording
-                  ? "bg-[#C9082A] animate-pulse"
+                  ? "bg-[#C9082A]"
                   : "bg-[#17408B]"
               } text-white hover:opacity-90 disabled:opacity-50`}
               disabled={!activeGame || isProcessing}
@@ -382,54 +351,6 @@ export function VoiceControl() {
           )}
         </div>
       </Card>
-
-      <Dialog open={!!commandDebug} onOpenChange={() => setCommandDebug(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              Debug del Comando de Voz
-              {commandDebug?.status === 'success' && " ✅"}
-              {commandDebug?.status === 'error' && " ❌"}
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="space-y-4">
-            <div>
-              <h3 className="font-medium mb-2">Audio grabado:</h3>
-              {commandDebug?.audioBlob && (
-                <audio controls src={URL.createObjectURL(commandDebug.audioBlob)} />
-              )}
-            </div>
-
-            <div>
-              <h3 className="font-medium mb-2">Transcripción:</h3>
-              <div className="p-2 bg-gray-100 rounded">
-                {commandDebug?.transcription}
-              </div>
-            </div>
-
-            {commandDebug?.interpretation && (
-              <div>
-                <h3 className="font-medium mb-2">Interpretación:</h3>
-                <div className="p-2 bg-gray-100 rounded">
-                  <pre className="whitespace-pre-wrap">
-                    {JSON.stringify(commandDebug.interpretation, null, 2)}
-                  </pre>
-                </div>
-              </div>
-            )}
-
-            {commandDebug?.error && (
-              <div>
-                <h3 className="font-medium text-red-600 mb-2">Error:</h3>
-                <div className="p-2 bg-red-50 text-red-600 rounded">
-                  {commandDebug.error}
-                </div>
-              </div>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={showErrorDialog} onOpenChange={setShowErrorDialog}>
         <DialogContent>
