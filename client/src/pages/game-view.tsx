@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
-import type { Game, GamePlayer } from "@shared/schema";
+import type { Game, Player } from "@shared/schema";
 import { PlayerStats } from "@/components/player-stats";
 import { VoiceControl } from "@/components/voice-control";
 import { TeamStatsDialog } from "@/components/team-stats-dialog";
@@ -13,26 +13,23 @@ import { Button } from "@/components/ui/button";
 export default function GameView() {
   const { id } = useParams();
   const [showTeamStats, setShowTeamStats] = useState(false);
-  const { setTeamNames, setSelectedTeams } = useTeamNames();
+  const { teamNames, selectedTeams, setTeamNames, setSelectedTeams } = useTeamNames();
 
-  // Obtener los equipos
+  const { data: games = [] } = useQuery<Game[]>({
+    queryKey: ["/api/games"],
+  });
+
+  const { data: players = [] } = useQuery<Player[]>({
+    queryKey: ["/api/players"],
+  });
+
   const { data: teams = [] } = useQuery({
     queryKey: ["/api/teams"],
   });
 
-  // Obtener el juego actual
-  const { data: currentGame } = useQuery<Game>({
-    queryKey: ["/api/games", Number(id)],
-    enabled: !!id,
-  });
+  // Encontrar el juego actual
+  const currentGame = games.find(g => g.id === Number(id));
 
-  // Obtener los jugadores del partido
-  const { data: gamePlayers = [] } = useQuery<GamePlayer[]>({
-    queryKey: ["/api/games", Number(id), "players"],
-    enabled: !!id,
-  });
-
-  // Actualizar nombres y IDs de equipos cuando se carga el juego
   useEffect(() => {
     if (currentGame && teams.length > 0) {
       const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
@@ -52,7 +49,7 @@ export default function GameView() {
     }
   }, [currentGame, teams, setTeamNames, setSelectedTeams]);
 
-  if (!currentGame) {
+  if (!currentGame || !selectedTeams.home || !selectedTeams.away) {
     return <div className="p-8 text-center">Cargando...</div>;
   }
 
@@ -62,7 +59,7 @@ export default function GameView() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <Scoreboard
-              players={gamePlayers}
+              players={players}
               showStats={showTeamStats}
               setShowStats={setShowTeamStats}
               gameId={currentGame.id}
@@ -81,9 +78,9 @@ export default function GameView() {
 
             {/* Columna central: Jugadores del equipo local */}
             <div className="space-y-4">
-              <h2 className="text-xl font-bold">Equipo Local</h2>
+              <h2 className="text-xl font-bold">{teamNames.home}</h2>
               <PlayerStats
-                players={gamePlayers}
+                players={players}
                 gameId={currentGame.id}
                 teamId={currentGame.homeTeamId}
               />
@@ -91,9 +88,9 @@ export default function GameView() {
 
             {/* Columna derecha: Jugadores del equipo visitante */}
             <div className="space-y-4">
-              <h2 className="text-xl font-bold">Equipo Visitante</h2>
+              <h2 className="text-xl font-bold">{teamNames.away}</h2>
               <PlayerStats
-                players={gamePlayers}
+                players={players}
                 gameId={currentGame.id}
                 teamId={currentGame.awayTeamId}
               />
@@ -103,7 +100,7 @@ export default function GameView() {
           <TeamStatsDialog
             isOpen={showTeamStats}
             onClose={() => setShowTeamStats(false)}
-            players={gamePlayers}
+            players={players}
           />
         </div>
       </div>

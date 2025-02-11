@@ -12,17 +12,17 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import type { Game, GamePlayer } from "@shared/schema";
+import type { Player, Game } from "@shared/schema";
 import { useTeamNames } from "@/contexts/TeamContext";
 
 interface PlayerStatsProps {
-  players: GamePlayer[];
+  players: Player[];
   gameId?: number;
   teamId?: number;
 }
 
 function StatsDialog({ player, isOpen, onClose }: {
-  player: GamePlayer;
+  player: Player;
   isOpen: boolean;
   onClose: () => void;
 }) {
@@ -69,20 +69,16 @@ function StatsDialog({ player, isOpen, onClose }: {
 
 export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   const { toast } = useToast();
-  const [selectedPlayer, setSelectedPlayer] = useState<GamePlayer | null>(null);
+  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const MAX_FOULS = 5;
   const { selectedTeams } = useTeamNames();
 
-  // Get active game
   const { data: games = [] } = useQuery<Game[]>({
     queryKey: ["/api/games"],
   });
 
   // Filter players by team
-  const teamPlayers = players.filter(player => 
-    player && teamId && player.team === teamId.toString()
-  );
-
+  const teamPlayers = players.filter(p => p.team === teamId?.toString());
 
   // Find active game based on gameId or selected teams
   const activeGame = gameId
@@ -102,30 +98,33 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
       rebounds,
       assists,
     }: {
-      player: GamePlayer;
+      player: Player;
       eventType: string;
       points?: number;
       rebounds?: number;
       assists?: number;
     }) => {
-      if (!gameId) {
+      if (!activeGame) {
         throw new Error("No hay un juego activo");
+      }
+
+      if (isGameFinished) {
+        throw new Error("El juego ya ha finalizado");
       }
 
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          playerId: player.originalPlayerId,
+          playerId: player.id,
           team: player.team,
           eventType,
           points,
           rebounds,
           assists,
-          gameId,
+          gameId: activeGame.id,
         }),
       });
-
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || "Error al registrar evento");
@@ -134,9 +133,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
-      if (gameId) {
-        queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "players"] });
-      }
+      queryClient.invalidateQueries({ queryKey: ["/api/players"] });
       queryClient.invalidateQueries({ queryKey: ["/api/games"] });
     },
     onError: (error: Error) => {
@@ -169,7 +166,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
           const isWarning = player.fouls === MAX_FOULS - 1;
           return (
             <motion.div
-              key={`${gameId ? 'game' : 'player'}-${player.id}`}
+              key={player.id}
               layout="position"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
