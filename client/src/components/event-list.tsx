@@ -24,6 +24,11 @@ export function EventList() {
   };
 
   const getEventStyle = (event: GameEvent) => {
+    // Si es un evento de límite de faltas colectivas, mostrar en rojo
+    if (event.eventType.includes('Límite de faltas colectivas')) {
+      return 'bg-red-50 text-red-700';
+    }
+    // Si es una falta personal que resulta en expulsión (5 faltas)
     const faltaMatch = event.eventType.match(/cometió una falta \((\d+)/);
     if (faltaMatch) {
       const numFaltas = parseInt(faltaMatch[1]);

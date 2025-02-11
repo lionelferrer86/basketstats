@@ -141,6 +141,11 @@ export class DatabaseStorage implements IStorage {
       const isHome = parseInt(player.team) === game.homeTeamId;
       const teamType = isHome ? "Local" : "Visitante";
 
+      // Obtener los nombres de los equipos
+      const homeTeam = await this.getTeam(game.homeTeamId);
+      const awayTeam = await this.getTeam(game.awayTeamId);
+      if (!homeTeam || !awayTeam) throw new Error("Equipos no encontrados");
+
       eventType = `${teamType}: ${player.name} `;
       if (event.points) {
         eventType += `anotó ${event.points} puntos`;
@@ -182,7 +187,15 @@ export class DatabaseStorage implements IStorage {
             .returning();
 
           if (updatedGame.homeFoulsInQuarter === 5) {
-            eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''}) - ¡EQUIPO EN BONUS!`;
+            eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
+            // Agregar evento adicional para el límite de faltas colectivas
+            await db.insert(gameEvents).values({
+              playerId: null,
+              team: null,
+              eventType: `¡Límite de faltas colectivas para el equipo ${homeTeam.name}!`,
+              gameId: game.id,
+              timestamp: new Date()
+            });
           } else {
             eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
           }
@@ -194,7 +207,15 @@ export class DatabaseStorage implements IStorage {
             .returning();
 
           if (updatedGame.awayFoulsInQuarter === 5) {
-            eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''}) - ¡EQUIPO EN BONUS!`;
+            eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
+            // Agregar evento adicional para el límite de faltas colectivas
+            await db.insert(gameEvents).values({
+              playerId: null,
+              team: null,
+              eventType: `¡Límite de faltas colectivas para el equipo ${awayTeam.name}!`,
+              gameId: game.id,
+              timestamp: new Date()
+            });
           } else {
             eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
           }
