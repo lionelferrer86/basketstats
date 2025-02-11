@@ -13,8 +13,6 @@ import { queryClient } from "@/lib/queryClient";
 import { useTeamNames } from "@/contexts/TeamContext";
 import type { Game, Player } from "@shared/schema";
 
-// No necesitamos el polyfill ya que usaremos la API nativa
-
 interface CommandDebug {
   transcription: string;
   interpretation: any;
@@ -25,10 +23,11 @@ interface CommandDebug {
 
 export function VoiceControl() {
   const [isRecording, setIsRecording] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [commandDebug, setCommandDebug] = useState<CommandDebug | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
+  const audioBufferRef = useRef<Blob[]>([]);
   const { toast } = useToast();
   const { teamNames, selectedTeams } = useTeamNames();
 
@@ -115,9 +114,17 @@ export function VoiceControl() {
     }
   });
 
-  const processAudioCommand = async (audioBlob: Blob) => {
+  const processAudioBuffer = async () => {
+    if (audioBufferRef.current.length === 0) return;
+
     try {
-      console.log("Iniciando procesamiento de audio, tamaño:", audioBlob.size);
+      setIsProcessing(true);
+      const audioBlob = new Blob(audioBufferRef.current, {
+        type: mediaRecorderRef.current?.mimeType || 'audio/webm'
+      });
+      audioBufferRef.current = []; // Reset buffer
+
+      console.log("Procesando segmento de audio, tamaño:", audioBlob.size);
       const formData = new FormData();
       formData.append('file', audioBlob, 'audio.webm');
       formData.append('model', 'whisper-1');
@@ -153,108 +160,92 @@ export function VoiceControl() {
         throw new Error("No se pudo transcribir el audio");
       }
 
-      setCommandDebug(prev => ({
-        ...prev!,
-        transcription: transcription.text,
-        status: 'pending'
-      }));
+      // Solo procesar si hay contenido significativo
+      if (transcription.text.trim().length > 5) {
+        setCommandDebug(prev => ({
+          ...prev!,
+          transcription: transcription.text,
+          status: 'pending'
+        }));
 
-      console.log("Enviando comando para interpretación:", transcription.text);
-      const interpretResponse = await fetch("/api/interpret-command", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          command: transcription.text,
-          teamNames
-        }),
-      });
-
-      if (!interpretResponse.ok) {
-        const error = await interpretResponse.json();
-        console.error("Error en la interpretación:", error);
-        throw new Error(error.message);
-      }
-
-      const interpretation = await interpretResponse.json();
-      console.log("Interpretación recibida:", interpretation);
-
-      setCommandDebug(prev => prev ? { ...prev, interpretation } : null);
-
-      if (!interpretation) {
-        throw new Error("No se pudo interpretar el comando de voz");
-      }
-
-      if (!interpretation.playerId || !interpretation.team || !interpretation.eventType) {
-        console.error("Interpretación incompleta:", interpretation);
-        throw new Error("La interpretación no contiene toda la información necesaria");
-      }
-
-      const numericPlayerId = typeof interpretation.playerId === 'string'
-        ? parseInt(interpretation.playerId)
-        : interpretation.playerId;
-
-      const player = players.find(p =>
-        p.number === numericPlayerId &&
-        p.team === (interpretation.team === 'home' ? selectedTeams.home?.toString() : selectedTeams.away?.toString())
-      );
-
-      if (!player) {
-        console.error("Jugador no encontrado:", {
-          playerId: numericPlayerId,
-          team: interpretation.team,
-          availablePlayers: players
+        console.log("Enviando comando para interpretación:", transcription.text);
+        const interpretResponse = await fetch("/api/interpret-command", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            command: transcription.text,
+            teamNames
+          }),
         });
-        throw new Error(`No se encontró el jugador número ${numericPlayerId} en el equipo indicado`);
+
+        if (!interpretResponse.ok) {
+          const error = await interpretResponse.json();
+          console.error("Error en la interpretación:", error);
+          throw new Error(error.message);
+        }
+
+        const interpretation = await interpretResponse.json();
+        console.log("Interpretación recibida:", interpretation);
+
+        if (interpretation && interpretation.playerId && interpretation.eventType) {
+          setCommandDebug(prev => prev ? { ...prev, interpretation } : null);
+
+          const numericPlayerId = typeof interpretation.playerId === 'string'
+            ? parseInt(interpretation.playerId)
+            : interpretation.playerId;
+
+          const player = players.find(p =>
+            p.number === numericPlayerId &&
+            p.team === (interpretation.team === 'home' ? selectedTeams.home?.toString() : selectedTeams.away?.toString())
+          );
+
+          if (player) {
+            const teamId = interpretation.team === 'home' ?
+              selectedTeams.home?.toString() :
+              selectedTeams.away?.toString();
+
+            if (teamId) {
+              const eventData = {
+                playerId: player.id,
+                team: teamId,
+                eventType: interpretation.eventType,
+                points: interpretation.points,
+                rebounds: interpretation.rebounds,
+                assists: interpretation.assists
+              };
+
+              console.log("Enviando evento:", eventData);
+              await addEvent.mutateAsync(eventData);
+
+              let description = "";
+              const teamName = interpretation.team === "home" ? teamNames.home : teamNames.away;
+
+              switch (interpretation.eventType) {
+                case "Anotación de 3 puntos":
+                  description = `Se anotaron 3 puntos para ${player.name} del equipo ${teamName}`;
+                  break;
+                case "Anotación de 2 puntos":
+                  description = `Se anotaron 2 puntos para ${player.name} del equipo ${teamName}`;
+                  break;
+                case "Capturó un rebote":
+                  description = `Se registró un rebote para ${player.name} del equipo ${teamName}`;
+                  break;
+                case "Dio una asistencia":
+                  description = `Se registró una asistencia para ${player.name} del equipo ${teamName}`;
+                  break;
+                case "falta":
+                  description = `Se registró una falta para ${player.name} del equipo ${teamName}`;
+                  break;
+              }
+
+              toast({
+                title: "Evento registrado",
+                description
+              });
+            }
+          }
+        }
       }
-
-      console.log("Jugador encontrado:", player);
-
-      const teamId = interpretation.team === 'home' ?
-        selectedTeams.home?.toString() :
-        selectedTeams.away?.toString();
-
-      if (!teamId) {
-        throw new Error("Error al determinar el ID del equipo");
-      }
-
-      const eventData = {
-        playerId: player.id,
-        team: teamId,
-        eventType: interpretation.eventType,
-        points: interpretation.points,
-        rebounds: interpretation.rebounds,
-        assists: interpretation.assists
-      };
-
-      console.log("Enviando evento:", eventData);
-      await addEvent.mutateAsync(eventData);
-
-      let description = "";
-      const teamName = interpretation.team === "home" ? teamNames.home : teamNames.away;
-
-      switch (interpretation.eventType) {
-        case "Anotación de 3 puntos":
-          description = `Se anotaron 3 puntos para ${player.name} del equipo ${teamName}`;
-          break;
-        case "Anotación de 2 puntos":
-          description = `Se anotaron 2 puntos para ${player.name} del equipo ${teamName}`;
-          break;
-        case "Capturó un rebote":
-          description = `Se registró un rebote para ${player.name} del equipo ${teamName}`;
-          break;
-        case "Dio una asistencia":
-          description = `Se registró una asistencia para ${player.name} del equipo ${teamName}`;
-          break;
-        case "falta":
-          description = `Se registró una falta para ${player.name} del equipo ${teamName}`;
-          break;
-      }
-
-      toast({
-        title: "Comando procesado correctamente",
-        description
-      });
-
     } catch (error: any) {
       console.error("Error procesando el comando de voz:", error);
       toast({
@@ -267,6 +258,8 @@ export function VoiceControl() {
         status: 'error',
         error: error.message
       } : null);
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -284,9 +277,9 @@ export function VoiceControl() {
       });
 
       setHasPermission(true);
-      audioChunksRef.current = [];
+      audioBufferRef.current = [];
 
-      // Create AudioContext for silence detection
+      // Create AudioContext for audio level detection
       const audioContext = new AudioContext();
       const source = audioContext.createMediaStreamSource(stream);
       const analyser = audioContext.createAnalyser();
@@ -304,77 +297,42 @@ export function VoiceControl() {
         state: mediaRecorder.state
       });
 
+      // Variables para detectar pausas naturales en el habla
       let silenceStart: number | null = null;
-      let recordingTimeout: NodeJS.Timeout;
-      const SILENCE_THRESHOLD = -35; // dB - Ajustado para ser más sensible
-      const SILENCE_DURATION = 500; // ms - Reducido para una detección más rápida
-      const MIN_RECORDING_TIME = 300; // ms - Tiempo mínimo de grabación
-      let recordingStartTime = Date.now();
+      const SILENCE_THRESHOLD = -35; // dB
+      const SILENCE_DURATION = 1000; // ms - Pausa natural en el habla
 
-      // Function to detect silence
-      const detectSilence = () => {
+      // Detectar pausas naturales para procesar el buffer
+      const detectSpeechPause = () => {
         const dataArray = new Float32Array(analyser.frequencyBinCount);
         analyser.getFloatTimeDomainData(dataArray);
 
-        // Calculate RMS value with mejor precisión
         let sumSquares = 0;
         for (let i = 0; i < dataArray.length; i++) {
           sumSquares += dataArray[i] * dataArray[i];
         }
         const rms = Math.sqrt(sumSquares / dataArray.length);
-        const db = 20 * Math.log10(Math.max(rms, 1e-10)); // Evitar log(0)
-
-        // Log para debug
-        console.log("Nivel de audio:", {
-          rms: rms.toFixed(4),
-          db: db.toFixed(1),
-          isSilent: db < SILENCE_THRESHOLD
-        });
-
-        const currentTime = Date.now();
-        const recordingDuration = currentTime - recordingStartTime;
+        const db = 20 * Math.log10(Math.max(rms, 1e-10));
 
         if (db < SILENCE_THRESHOLD) {
           if (!silenceStart) {
-            silenceStart = currentTime;
-          } else if (currentTime - silenceStart > SILENCE_DURATION && recordingDuration > MIN_RECORDING_TIME) {
-            console.log("Silencio detectado por:", currentTime - silenceStart, "ms");
-            console.log("Duración de la grabación:", recordingDuration, "ms");
-            stopRecording();
-            return;
+            silenceStart = Date.now();
+          } else if (Date.now() - silenceStart > SILENCE_DURATION && !isProcessing) {
+            processAudioBuffer();
           }
         } else {
           silenceStart = null;
         }
 
         if (mediaRecorderRef.current?.state === "recording") {
-          requestAnimationFrame(detectSilence);
+          requestAnimationFrame(detectSpeechPause);
         }
       };
 
       mediaRecorder.ondataavailable = (event) => {
-        console.log("Datos de audio disponibles:", event.data.size, "bytes");
         if (event.data.size > 0) {
-          audioChunksRef.current.push(event.data);
+          audioBufferRef.current.push(event.data);
         }
-      };
-
-      mediaRecorder.onstop = async () => {
-        console.log("MediaRecorder detenido, chunks:", audioChunksRef.current.length);
-        const audioBlob = new Blob(audioChunksRef.current, {
-          type: mediaRecorder.mimeType
-        });
-        console.log("Blob de audio creado:", audioBlob.size, "bytes");
-
-        // Limpiar el timeout si existe
-        if (recordingTimeout) {
-          clearTimeout(recordingTimeout);
-        }
-
-        await processAudioCommand(audioBlob);
-
-        // Cerrar el AudioContext
-        audioContext.close();
       };
 
       mediaRecorder.onerror = (event) => {
@@ -387,24 +345,15 @@ export function VoiceControl() {
       };
 
       mediaRecorderRef.current = mediaRecorder;
-      mediaRecorderRef.current.start();
-      recordingStartTime = Date.now();
+      mediaRecorderRef.current.start(1000); // Guardar datos cada segundo
       setIsRecording(true);
 
-      // Iniciar detección de silencio
-      requestAnimationFrame(detectSilence);
-
-      // Timeout de seguridad (2.5 segundos)
-      recordingTimeout = setTimeout(() => {
-        if (mediaRecorderRef.current?.state === "recording") {
-          console.log("Tiempo máximo alcanzado, deteniendo grabación");
-          stopRecording();
-        }
-      }, 2500);
+      // Iniciar detección de pausas
+      requestAnimationFrame(detectSpeechPause);
 
       toast({
         title: "Control de voz activado",
-        description: "Grabando... Di un comando claro y conciso"
+        description: "Di los comandos claramente cuando quieras registrar eventos"
       });
     } catch (error: any) {
       console.error("Error al iniciar la grabación:", error);
@@ -422,7 +371,11 @@ export function VoiceControl() {
       mediaRecorderRef.current.stop();
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
-      toast({ title: "Procesando comando de voz..." });
+
+      // Procesar el último buffer si hay datos
+      if (audioBufferRef.current.length > 0) {
+        processAudioBuffer();
+      }
     }
   };
 
@@ -476,7 +429,11 @@ export function VoiceControl() {
             "Selecciona un juego activo para usar el control de voz"
           ) : isRecording ? (
             <div className="space-y-2">
-              <p>Grabando... Di un comando como:</p>
+              <div className="flex items-center justify-between">
+                <span>Grabando{isProcessing ? " y procesando..." : "..."}</span>
+                {isProcessing && <div className="animate-spin h-4 w-4 border-2 border-[#C9082A] border-t-transparent rounded-full" />}
+              </div>
+              <p>Di comandos como:</p>
               <ul className="list-disc pl-4">
                 <li>"triple para el jugador 10"</li>
                 <li>"rebote para el número 21"</li>
