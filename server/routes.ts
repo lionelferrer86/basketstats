@@ -189,14 +189,25 @@ export function registerRoutes(app: Express): Server {
       }
 
       // Verificar si el jugador existe antes de procesar el comando
-      console.log("Buscando jugador:", interpretation.playerId, interpretation.team);
-      const player = await storage.getPlayer(interpretation.playerId, interpretation.team);
+      const teamId = interpretation.team === 'home' ? '1' : '2';
+
+      console.log("Buscando jugador:", {
+        number: interpretation.playerId,
+        team: teamId,
+        availablePlayers: await storage.getPlayers()
+      });
+
+      const player = await storage.getPlayer(interpretation.playerId, teamId);
 
       if (!player) {
-        const teamMsg = interpretation.team ? ` del equipo ${interpretation.team === 'home' ? teamNames.home : teamNames.away}` : '';
-        console.log("Jugador no encontrado:", interpretation.playerId, teamMsg);
+        const teamMsg = interpretation.team === 'home' ? teamNames.home : teamNames.away;
+        console.log("Jugador no encontrado:", {
+          number: interpretation.playerId,
+          team: teamId,
+          teamName: teamMsg
+        });
         res.status(404).json({ 
-          message: `No existe el jugador número ${interpretation.playerId}${teamMsg}` 
+          message: `No existe el jugador número ${interpretation.playerId} del equipo ${teamMsg}` 
         });
         return;
       }
