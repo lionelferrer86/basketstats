@@ -357,12 +357,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deletePlayer(id: number): Promise<void> {
+    // Verificar si el jugador está en un juego activo
     const [player] = await db
+      .select()
+      .from(players)
+      .where(eq(players.id, id));
+
+    if (!player) {
+      throw new Error(`Jugador ${id} no encontrado`);
+    }
+
+    if (player.gameId) {
+      const game = await this.getGame(player.gameId);
+      if (game && game.status !== 'finished') {
+        throw new Error("No se puede eliminar un jugador que está en un juego activo");
+      }
+    }
+
+    const [deletedPlayer] = await db
       .delete(players)
       .where(eq(players.id, id))
       .returning();
 
-    if (!player) {
+    if (!deletedPlayer) {
       throw new Error(`Jugador ${id} no encontrado`);
     }
   }
@@ -402,6 +419,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getGamePlayers(gameId: number): Promise<Player[]> {
+    // Obtener todos los jugadores que están asignados a este juego
     const result = await db
       .select()
       .from(players)
