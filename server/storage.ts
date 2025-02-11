@@ -301,15 +301,16 @@ export class DatabaseStorage implements IStorage {
       const allPlayers = await this.getPlayers();
       console.log('Jugadores encontrados:', allPlayers.length);
 
-      // Filtrar jugadores por equipo
-      const homePlayers = allPlayers.filter(p => Number(p.team) === game.homeTeamId);
-      const awayPlayers = allPlayers.filter(p => Number(p.team) === game.awayTeamId);
+      // Filtrar jugadores por equipo usando el ID del equipo como string
+      const homePlayers = allPlayers.filter(p => p.team === game.homeTeamId.toString());
+      const awayPlayers = allPlayers.filter(p => p.team === game.awayTeamId.toString());
 
-      console.log('Jugadores locales:', homePlayers.length);
-      console.log('Jugadores visitantes:', awayPlayers.length);
+      console.log('Jugadores locales:', homePlayers.length, 'para equipo:', game.homeTeamId);
+      console.log('Jugadores visitantes:', awayPlayers.length, 'para equipo:', game.awayTeamId);
 
       // Crear game_players para todos los jugadores activos
       for (const player of [...homePlayers, ...awayPlayers]) {
+        console.log('Copiando jugador:', player.name, 'del equipo:', player.team);
         const [existingGamePlayer] = await db
           .select()
           .from(gamePlayers)

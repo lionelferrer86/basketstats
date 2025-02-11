@@ -81,7 +81,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   // Filter players by team
   const displayPlayers = players.filter(p => {
     if (!p) return false;
-    return Number(p.team) === teamId;
+    return p.team === teamId?.toString();
   });
 
   // Find active game based on gameId or selected teams
@@ -165,6 +165,8 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   });
 
   console.log('Displaying players for team:', teamId, 'Count:', sortedPlayers.length);
+  console.log('Players team type:', displayPlayers.map(p => typeof p.team));
+  console.log('TeamId type:', typeof teamId);
 
   return (
     <div className="space-y-2">

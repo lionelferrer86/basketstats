@@ -48,7 +48,7 @@ export default function GameView() {
         });
       }
     }
-  }, [currentGame, teams]);
+  }, [currentGame, teams, setTeamNames, setSelectedTeams]);
 
   if (!currentGame || !selectedTeams.home || !selectedTeams.away) {
     return <div className="p-8 text-center">Cargando...</div>;
