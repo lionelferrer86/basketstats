@@ -26,8 +26,11 @@ export function VoiceControl() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [commandDebug, setCommandDebug] = useState<CommandDebug | null>(null);
+  const [showErrorDialog, setShowErrorDialog] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioBufferRef = useRef<Blob[]>([]);
+  const recordingTimeoutRef = useRef<NodeJS.Timeout>();
   const { toast } = useToast();
   const { teamNames, selectedTeams } = useTeamNames();
 
@@ -67,16 +70,6 @@ export function VoiceControl() {
         throw new Error("No hay un juego activo");
       }
 
-      console.log("Creando evento con datos:", {
-        playerId,
-        team,
-        eventType,
-        points,
-        rebounds,
-        assists,
-        gameId: activeGame.id
-      });
-
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -104,12 +97,8 @@ export function VoiceControl() {
       setCommandDebug(prev => prev ? { ...prev, status: 'success' } : null);
     },
     onError: (error: Error) => {
-      console.error("Error en addEvent:", error);
-      toast({
-        title: "Error al registrar evento",
-        description: error.message,
-        variant: "destructive"
-      });
+      setErrorMessage(error.message);
+      setShowErrorDialog(true);
       setCommandDebug(prev => prev ? { ...prev, status: 'error', error: error.message } : null);
     }
   });
@@ -120,27 +109,15 @@ export function VoiceControl() {
     try {
       setIsProcessing(true);
       const audioBlob = new Blob(audioBufferRef.current, {
-        type: 'audio/webm'  // Asegurar que el tipo sea audio/webm
+        type: 'audio/webm'
       });
-      audioBufferRef.current = []; // Reset buffer
-
-      console.log("Procesando segmento de audio:", {
-        size: audioBlob.size,
-        type: audioBlob.type,
-        chunks: audioBufferRef.current.length
-      });
+      audioBufferRef.current = [];
 
       const formData = new FormData();
       formData.append('file', audioBlob, 'audio.webm');
       formData.append('model', 'whisper-1');
       formData.append('language', 'es');
       formData.append('response_format', 'json');
-
-      console.log("Enviando audio a OpenAI:", {
-        blobType: audioBlob.type,
-        blobSize: audioBlob.size,
-        formDataEntries: Array.from(formData.entries()).map(([key]) => key)
-      });
 
       setCommandDebug({
         transcription: "Transcribiendo...",
@@ -159,110 +136,87 @@ export function VoiceControl() {
 
       if (!response.ok) {
         const error = await response.json();
-        console.error("Error en la transcripción:", error);
         throw new Error(`Error de OpenAI: ${error.error?.message || 'Error al transcribir el audio'}`);
       }
 
       const transcription = await response.json();
-      console.log("Transcripción recibida:", transcription);
 
       if (!transcription.text) {
         throw new Error("No se pudo transcribir el audio");
       }
 
-      // Solo procesar si hay contenido significativo
-      if (transcription.text.trim().length > 5) {
-        setCommandDebug(prev => ({
-          ...prev!,
-          transcription: transcription.text,
-          status: 'pending'
-        }));
-
-        console.log("Enviando comando para interpretación:", transcription.text);
-        const interpretResponse = await fetch("/api/interpret-command", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            command: transcription.text,
-            teamNames
-          }),
-        });
-
-        if (!interpretResponse.ok) {
-          const error = await interpretResponse.json();
-          console.error("Error en la interpretación:", error);
-          throw new Error(error.message);
-        }
-
-        const interpretation = await interpretResponse.json();
-        console.log("Interpretación recibida:", interpretation);
-
-        if (interpretation && interpretation.playerId && interpretation.eventType) {
-          setCommandDebug(prev => prev ? { ...prev, interpretation } : null);
-
-          const numericPlayerId = typeof interpretation.playerId === 'string'
-            ? parseInt(interpretation.playerId)
-            : interpretation.playerId;
-
-          const player = players.find(p =>
-            p.number === numericPlayerId &&
-            p.team === (interpretation.team === 'home' ? selectedTeams.home?.toString() : selectedTeams.away?.toString())
-          );
-
-          if (player) {
-            const teamId = interpretation.team === 'home' ?
-              selectedTeams.home?.toString() :
-              selectedTeams.away?.toString();
-
-            if (teamId) {
-              const eventData = {
-                playerId: player.id,
-                team: teamId,
-                eventType: interpretation.eventType,
-                points: interpretation.points,
-                rebounds: interpretation.rebounds,
-                assists: interpretation.assists
-              };
-
-              console.log("Enviando evento:", eventData);
-              await addEvent.mutateAsync(eventData);
-
-              let description = "";
-              const teamName = interpretation.team === "home" ? teamNames.home : teamNames.away;
-
-              switch (interpretation.eventType) {
-                case "Anotación de 3 puntos":
-                  description = `Se anotaron 3 puntos para ${player.name} del equipo ${teamName}`;
-                  break;
-                case "Anotación de 2 puntos":
-                  description = `Se anotaron 2 puntos para ${player.name} del equipo ${teamName}`;
-                  break;
-                case "Capturó un rebote":
-                  description = `Se registró un rebote para ${player.name} del equipo ${teamName}`;
-                  break;
-                case "Dio una asistencia":
-                  description = `Se registró una asistencia para ${player.name} del equipo ${teamName}`;
-                  break;
-                case "falta":
-                  description = `Se registró una falta para ${player.name} del equipo ${teamName}`;
-                  break;
-              }
-
-              toast({
-                title: "Evento registrado",
-                description
-              });
-            }
-          }
-        }
+      if (transcription.text.trim().length < 5) {
+        throw new Error("La orden es demasiado corta, por favor intenta de nuevo");
       }
-    } catch (error: any) {
-      console.error("Error procesando el comando de voz:", error);
-      toast({
-        title: "Error al procesar el comando de voz",
-        description: error.message,
-        variant: "destructive"
+
+      setCommandDebug(prev => ({
+        ...prev!,
+        transcription: transcription.text,
+        status: 'pending'
+      }));
+
+      const interpretResponse = await fetch("/api/interpret-command", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          command: transcription.text,
+          teamNames
+        }),
       });
+
+      if (!interpretResponse.ok) {
+        const error = await interpretResponse.json();
+        throw new Error(error.message);
+      }
+
+      const interpretation = await interpretResponse.json();
+
+      if (!interpretation || !interpretation.playerId || !interpretation.eventType) {
+        throw new Error("No se pudo interpretar la orden correctamente. Por favor, intenta de nuevo con más claridad.");
+      }
+
+      setCommandDebug(prev => prev ? { ...prev, interpretation } : null);
+
+      const numericPlayerId = typeof interpretation.playerId === 'string'
+        ? parseInt(interpretation.playerId)
+        : interpretation.playerId;
+
+      const player = players.find(p =>
+        p.number === numericPlayerId &&
+        p.team === (interpretation.team === 'home' ? selectedTeams.home?.toString() : selectedTeams.away?.toString())
+      );
+
+      if (!player) {
+        throw new Error(`No se encontró el jugador número ${numericPlayerId}`);
+      }
+
+      const teamId = interpretation.team === 'home' ?
+        selectedTeams.home?.toString() :
+        selectedTeams.away?.toString();
+
+      if (!teamId) {
+        throw new Error("Error al determinar el equipo");
+      }
+
+      const eventData = {
+        playerId: player.id,
+        team: teamId,
+        eventType: interpretation.eventType,
+        points: interpretation.points,
+        rebounds: interpretation.rebounds,
+        assists: interpretation.assists
+      };
+
+      await addEvent.mutateAsync(eventData);
+
+      toast({
+        title: "Orden procesada correctamente",
+        description: `Se registró ${interpretation.eventType} para ${player.name}`
+      });
+
+    } catch (error: any) {
+      setErrorMessage(error.message);
+      setShowErrorDialog(true);
       setCommandDebug(prev => prev ? {
         ...prev,
         status: 'error',
@@ -289,61 +243,12 @@ export function VoiceControl() {
       setHasPermission(true);
       audioBufferRef.current = [];
 
-      // Create AudioContext for audio level detection
-      const audioContext = new AudioContext();
-      const source = audioContext.createMediaStreamSource(stream);
-      const analyser = audioContext.createAnalyser();
-      analyser.fftSize = 256;
-      source.connect(analyser);
-
       const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: 'audio/webm',  // Usar formato webm sin especificar codec
+        mimeType: 'audio/webm'
       });
-
-      console.log("MediaRecorder configurado con:", {
-        mimeType: mediaRecorder.mimeType,
-        state: mediaRecorder.state,
-        supportedMimeTypes: MediaRecorder.isTypeSupported('audio/webm')
-      });
-
-      // Variables para detectar pausas naturales en el habla
-      let silenceStart: number | null = null;
-      const SILENCE_THRESHOLD = -35; // dB
-      const SILENCE_DURATION = 1000; // ms - Pausa natural en el habla
-
-      // Detectar pausas naturales para procesar el buffer
-      const detectSpeechPause = () => {
-        const dataArray = new Float32Array(analyser.frequencyBinCount);
-        analyser.getFloatTimeDomainData(dataArray);
-
-        let sumSquares = 0;
-        for (let i = 0; i < dataArray.length; i++) {
-          sumSquares += dataArray[i] * dataArray[i];
-        }
-        const rms = Math.sqrt(sumSquares / dataArray.length);
-        const db = 20 * Math.log10(Math.max(rms, 1e-10));
-
-        if (db < SILENCE_THRESHOLD) {
-          if (!silenceStart) {
-            silenceStart = Date.now();
-          } else if (Date.now() - silenceStart > SILENCE_DURATION && !isProcessing) {
-            processAudioBuffer();
-          }
-        } else {
-          silenceStart = null;
-        }
-
-        if (mediaRecorderRef.current?.state === "recording") {
-          requestAnimationFrame(detectSpeechPause);
-        }
-      };
 
       mediaRecorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
-          console.log("Chunk de audio recibido:", {
-            size: event.data.size,
-            type: event.data.type
-          });
           audioBufferRef.current.push(event.data);
         }
       };
@@ -358,15 +263,19 @@ export function VoiceControl() {
       };
 
       mediaRecorderRef.current = mediaRecorder;
-      mediaRecorderRef.current.start(1000); // Guardar datos cada segundo
+      mediaRecorderRef.current.start(100); // Capturar datos cada 100ms
       setIsRecording(true);
 
-      // Iniciar detección de pausas
-      requestAnimationFrame(detectSpeechPause);
+      // Detener la grabación después de 3 segundos
+      recordingTimeoutRef.current = setTimeout(() => {
+        if (mediaRecorderRef.current?.state === "recording") {
+          stopRecording();
+        }
+      }, 3000);
 
       toast({
         title: "Control de voz activado",
-        description: "Di los comandos claramente cuando quieras registrar eventos"
+        description: "Di tu orden claramente"
       });
     } catch (error: any) {
       console.error("Error al iniciar la grabación:", error);
@@ -380,12 +289,15 @@ export function VoiceControl() {
   };
 
   const stopRecording = () => {
+    if (recordingTimeoutRef.current) {
+      clearTimeout(recordingTimeoutRef.current);
+    }
+
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
 
-      // Procesar el último buffer si hay datos
       if (audioBufferRef.current.length > 0) {
         processAudioBuffer();
       }
@@ -414,6 +326,9 @@ export function VoiceControl() {
       if (mediaRecorderRef.current && isRecording) {
         mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       }
+      if (recordingTimeoutRef.current) {
+        clearTimeout(recordingTimeoutRef.current);
+      }
     };
   }, []);
 
@@ -430,7 +345,7 @@ export function VoiceControl() {
                   ? "bg-[#C9082A] animate-pulse"
                   : "bg-[#17408B]"
               } text-white hover:opacity-90 disabled:opacity-50`}
-              disabled={!activeGame}
+              disabled={!activeGame || isProcessing}
             >
               {isRecording ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
             </button>
@@ -445,6 +360,15 @@ export function VoiceControl() {
               <div className="flex items-center justify-between">
                 <span>Grabando{isProcessing ? " y procesando..." : "..."}</span>
                 {isProcessing && <div className="animate-spin h-4 w-4 border-2 border-[#C9082A] border-t-transparent rounded-full" />}
+              </div>
+              <div className="w-full bg-gray-200 rounded-full h-1.5">
+                <div
+                  className="bg-[#C9082A] h-1.5 rounded-full transition-all duration-100"
+                  style={{
+                    width: isRecording ? "100%" : "0%",
+                    transition: "width 3s linear"
+                  }}
+                />
               </div>
               <p>Di comandos como:</p>
               <ul className="list-disc pl-4">
@@ -503,6 +427,17 @@ export function VoiceControl() {
                 </div>
               </div>
             )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showErrorDialog} onOpenChange={setShowErrorDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Error al procesar la orden</DialogTitle>
+          </DialogHeader>
+          <div className="p-4 text-red-600">
+            {errorMessage}
           </div>
         </DialogContent>
       </Dialog>
