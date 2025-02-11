@@ -80,11 +80,18 @@ function TeamTable({ players }: { players: Player[] }) {
 
 export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogProps) {
   const { teamNames, selectedTeams } = useTeamNames();
+
+  // Verificar si tenemos los equipos seleccionados
+  if (!selectedTeams?.home || !selectedTeams?.away) {
+    return null;
+  }
+
   const homePlayers = players
-    .filter(p => p.team === selectedTeams.home.toString())
+    .filter(p => p.team === selectedTeams.home?.toString())
     .sort((a, b) => a.number - b.number);
+
   const awayPlayers = players
-    .filter(p => p.team === selectedTeams.away.toString())
+    .filter(p => p.team === selectedTeams.away?.toString())
     .sort((a, b) => a.number - b.number);
 
   return (
