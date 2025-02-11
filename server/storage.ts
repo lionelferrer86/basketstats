@@ -133,7 +133,7 @@ export class DatabaseStorage implements IStorage {
     const player = await this.getPlayer(event.playerId);
     if (!player) throw new Error(`Jugador ${event.playerId} no encontrado`);
 
-    const isHome = player.team === game.homeTeamId;
+    const isHome = player.team === game.homeTeamId.toString();
     const teamType = isHome ? "Local" : "Visitante";
 
     let eventType = `${teamType}: ${player.name} `;
@@ -158,15 +158,12 @@ export class DatabaseStorage implements IStorage {
       } else {
         await this.updateGameScore(game.id, game.homeScore, game.awayScore + event.points);
       }
-
     } else if (event.eventType.toLowerCase().includes('rebote')) {
       eventType += 'capturó un rebote';
       await this.updatePlayerStats(player.id, undefined, 1);
-
     } else if (event.eventType.toLowerCase().includes('asistencia')) {
       eventType += 'dio una asistencia';
       await this.updatePlayerStats(player.id, undefined, undefined, 1);
-
     } else if (event.eventType.toLowerCase().includes('falta')) {
       const updatedPlayer = await this.updatePlayerStats(player.id, undefined, undefined, undefined, undefined, undefined, 1);
       const numFaltas = updatedPlayer.fouls;
@@ -240,8 +237,8 @@ export class DatabaseStorage implements IStorage {
       .from(players)
       .where(and(
         or(
-          eq(players.team, game.homeTeamId),
-          eq(players.team, game.awayTeamId)
+          eq(players.team, game.homeTeamId.toString()),
+          eq(players.team, game.awayTeamId.toString())
         ),
         isNull(players.gameId)
       ));
@@ -350,12 +347,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getGamePlayers(gameId: number): Promise<Player[]> {
-    const players = await db
+    const result = await db
       .select()
       .from(players)
       .where(eq(players.gameId, gameId));
 
-    return players;
+    return result;
   }
 
   async getTeam(id: number): Promise<Team | undefined> {
