@@ -31,16 +31,20 @@ REGLAS:
 1. Número del jugador:
    - Extrae el número mencionado en el comando
    - Ejemplo: "el 23", "número 10", "jugador 5" → playerId: 23, 10, 5
+   - Si no hay un número claro, devuelve null
 
 2. Equipo:
    - Local/Casa → team: "home"
    - Visitante → team: "away"
    - Si se menciona "${teamNames.home}" → team: "home"
    - Si se menciona "${teamNames.away}" → team: "away"
+   - Si no se menciona el equipo, asume "home"
 
 3. Tipo de canasta:
    - "triple", "tres", "3 puntos" → "Anotación de 3 puntos"
    - "doble", "dos", "2 puntos", "canasta" → "Anotación de 2 puntos"
+
+IMPORTANTE: Si no puedes extraer un número de jugador válido o identificar claramente la acción, devuelve null.
 
 Devuelve un JSON con esta estructura:
 {
@@ -52,49 +56,7 @@ Devuelve un JSON con esta estructura:
   "assists": número (solo para asistencias)
 }
 
-EJEMPLOS:
-
-"triple del 23"
-{
-  "playerId": 23,
-  "team": "home",
-  "eventType": "Anotación de 3 puntos",
-  "points": 3
-}
-
-"rebote para el 10 del visitante"
-{
-  "playerId": 10,
-  "team": "away",
-  "eventType": "Capturó un rebote",
-  "rebounds": 1
-}
-
-"asistencia del número 5"
-{
-  "playerId": 5,
-  "team": "home",
-  "eventType": "Dio una asistencia",
-  "assists": 1
-}
-
-"falta del 15"
-{
-  "playerId": 15,
-  "team": "home",
-  "eventType": "falta"
-}
-
-"canasta de dos del 21"
-{
-  "playerId": 21,
-  "team": "home",
-  "eventType": "Anotación de 2 puntos",
-  "points": 2
-}
-
-Si no puedes interpretar el comando claramente, devuelve null.
-Responde SOLO con el JSON, sin texto adicional.`
+Solo responde con el JSON, sin texto adicional.`
         },
         {
           role: "user",
@@ -111,6 +73,13 @@ Responde SOLO con el JSON, sin texto adicional.`
 
     const result = JSON.parse(response.choices[0].message.content);
     console.log("OpenAI interpretó:", result);
+
+    // Si el resultado es un objeto vacío o no tiene playerId, devolver null
+    if (!result || Object.keys(result).length === 0 || !result.playerId) {
+      console.log("Interpretación inválida o incompleta:", result);
+      return null;
+    }
+
     return result;
   } catch (error: any) {
     console.error("Error interpretando comando:", error);
