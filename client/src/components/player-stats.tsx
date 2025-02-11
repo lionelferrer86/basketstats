@@ -86,9 +86,11 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
 
   // Filter players by team
   const displayPlayers = (gameId ? gamePlayers : players).filter(p => {
-    if (gameId && teamId) {
+    if (teamId) {
+      // En el contexto de un partido, comparamos con el equipo específico
       return p.team === teamId.toString();
     }
+    // Fuera del contexto de un partido, mostramos los jugadores de ambos equipos seleccionados
     return p.team === selectedTeams.home?.toString() || p.team === selectedTeams.away?.toString();
   });
 
@@ -242,7 +244,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
           const isWarning = player.fouls === MAX_FOULS - 1;
           return (
             <motion.div
-              key={gameId ? `game-${player.id}` : `player-${player.id}`}
+              key={`${gameId ? 'game' : 'player'}-${player.id}`}
               layout="position"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -304,7 +306,11 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
                   <div className="flex gap-1">
                     <Button
                       size="sm"
-                      onClick={() => handleAction(player, { points: 3 })}
+                      onClick={() => addEvent.mutateAsync({
+                        player,
+                        eventType: "Anotación de 3 puntos",
+                        points: 3
+                      })}
                       className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
                       disabled={hasFouledOut || isGameFinished}
                     >
@@ -312,7 +318,11 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
                     </Button>
                     <Button
                       size="sm"
-                      onClick={() => handleAction(player, { points: 2 })}
+                      onClick={() => addEvent.mutateAsync({
+                        player,
+                        eventType: "Anotación de 2 puntos",
+                        points: 2
+                      })}
                       className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
                       disabled={hasFouledOut || isGameFinished}
                     >
@@ -320,7 +330,11 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
                     </Button>
                     <Button
                       size="sm"
-                      onClick={() => handleAction(player, { rebounds: 1 })}
+                      onClick={() => addEvent.mutateAsync({
+                        player,
+                        eventType: "Capturó un rebote",
+                        rebounds: 1
+                      })}
                       className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
                       disabled={hasFouledOut || isGameFinished}
                     >
@@ -328,7 +342,11 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
                     </Button>
                     <Button
                       size="sm"
-                      onClick={() => handleAction(player, { assists: 1 })}
+                      onClick={() => addEvent.mutateAsync({
+                        player,
+                        eventType: "Dio una asistencia",
+                        assists: 1
+                      })}
                       className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
                       disabled={hasFouledOut || isGameFinished}
                     >
@@ -336,9 +354,10 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
                     </Button>
                     <Button
                       size="sm"
-                      onClick={() =>
-                        handleAction(player, { eventType: "falta" })
-                      }
+                      onClick={() => addEvent.mutateAsync({
+                        player,
+                        eventType: "falta"
+                      })}
                       className={`${
                         hasFouledOut
                           ? "bg-red-600"

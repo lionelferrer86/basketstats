@@ -59,7 +59,7 @@ export default function GameView() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <Scoreboard
-              players={players || []}
+              players={players}
               showStats={showTeamStats}
               setShowStats={setShowTeamStats}
               gameId={currentGame.id}
@@ -80,7 +80,7 @@ export default function GameView() {
             <div className="space-y-4">
               <h2 className="text-xl font-bold">{teamNames.home}</h2>
               <PlayerStats
-                players={players || []}
+                players={players}
                 gameId={currentGame.id}
                 teamId={currentGame.homeTeamId}
               />
@@ -90,7 +90,7 @@ export default function GameView() {
             <div className="space-y-4">
               <h2 className="text-xl font-bold">{teamNames.away}</h2>
               <PlayerStats
-                players={players || []}
+                players={players}
                 gameId={currentGame.id}
                 teamId={currentGame.awayTeamId}
               />
@@ -100,7 +100,7 @@ export default function GameView() {
           <TeamStatsDialog
             isOpen={showTeamStats}
             onClose={() => setShowTeamStats(false)}
-            players={players || []}
+            players={players}
           />
         </div>
       </div>
