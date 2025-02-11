@@ -16,7 +16,7 @@ import type { Player, GamePlayer, Game } from "@shared/schema";
 import { useTeamNames } from "@/contexts/TeamContext";
 
 interface PlayerStatsProps {
-  players: Player[];
+  players: (Player | GamePlayer)[];
   gameId?: number;
   teamId?: number;
 }
@@ -78,24 +78,13 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
     queryKey: ["/api/games"],
   });
 
-  // Get game players if we're in a game context
-  const { data: gamePlayers = [] } = useQuery<GamePlayer[]>({
-    queryKey: ["/api/games", gameId, "players"],
-    enabled: !!gameId,
-  });
-
-
   // Filter players by team
-  const displayPlayers = (gameId ? gamePlayers : players).filter(p => {
-    if (teamId) {
-      // Para game_players, comparamos el team como string
-      return Number(p.team) === teamId;
-    }
-    // Fuera del contexto de un partido
-    return Number(p.team) === selectedTeams.home || Number(p.team) === selectedTeams.away;
+  const displayPlayers = players.filter(p => {
+    if (!p) return false;
+    return Number(p.team) === teamId;
   });
 
-  // Find active game based on selected teams or gameId
+  // Find active game based on gameId or selected teams
   const activeGame = gameId
     ? games.find(g => g.id === gameId)
     : games.find(g =>
@@ -150,9 +139,8 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
       if (gameId) {
         queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "players"] });
-      } else {
-        queryClient.invalidateQueries({ queryKey: ["/api/players"] });
       }
+      queryClient.invalidateQueries({ queryKey: ["/api/games"] });
     },
     onError: (error: Error) => {
       toast({
@@ -163,67 +151,6 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
     },
   });
 
-  const handleAction = async (
-    player: Player | GamePlayer,
-    action: {
-      points?: number;
-      rebounds?: number;
-      assists?: number;
-      eventType?: string;
-    }
-  ) => {
-    // Verificar si hay un juego activo
-    if (!activeGame) {
-      toast({
-        title: "No hay un juego activo",
-        description: "Inicia un juego desde la página de partidos",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // Verificar si el juego está finalizado
-    if (isGameFinished) {
-      toast({
-        title: "Juego finalizado",
-        description: "No se pueden registrar más eventos en un juego finalizado",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // Verificar si el jugador ya tiene 5 faltas
-    if (action.eventType === "falta" && player.fouls >= MAX_FOULS) {
-      toast({
-        title: "Máximo de faltas alcanzado",
-        description: `${player.name} ya tiene ${MAX_FOULS} faltas`,
-        variant: "destructive",
-      });
-      return;
-    }
-
-    try {
-      let eventType = "";
-      if (action.points) {
-        eventType = `Anotación de ${action.points} puntos`;
-      } else if (action.rebounds) {
-        eventType = "Capturó un rebote";
-      } else if (action.assists) {
-        eventType = "Dio una asistencia";
-      } else if (action.eventType) {
-        eventType = action.eventType;
-      }
-
-      await addEvent.mutateAsync({
-        player,
-        eventType,
-        ...action,
-      });
-    } catch (error) {
-      console.error("Error en handleAction:", error);
-    }
-  };
-
   // Ordenar jugadores: primero por faltas (los expulsados al final) y luego por número
   const sortedPlayers = [...displayPlayers].sort((a, b) => {
     // Si ambos están expulsados o ninguno está expulsado, ordenar por número
@@ -231,11 +158,13 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
       (a.fouls >= MAX_FOULS && b.fouls >= MAX_FOULS) ||
       (a.fouls < MAX_FOULS && b.fouls < MAX_FOULS)
     ) {
-      return a.number - b.number; // Mantener el orden por número dentro de cada grupo
+      return a.number - b.number;
     }
     // Si solo uno está expulsado, ponerlo al final
     return a.fouls >= MAX_FOULS ? 1 : -1;
   });
+
+  console.log('Displaying players for team:', teamId, 'Count:', sortedPlayers.length);
 
   return (
     <div className="space-y-2">
