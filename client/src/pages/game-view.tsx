@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
-import type { Game, Player, GamePlayer } from "@shared/schema";
+import type { Game, GamePlayer } from "@shared/schema";
 import { PlayerStats } from "@/components/player-stats";
 import { VoiceControl } from "@/components/voice-control";
 import { TeamStatsDialog } from "@/components/team-stats-dialog";
@@ -13,24 +13,26 @@ import { Button } from "@/components/ui/button";
 export default function GameView() {
   const { id } = useParams();
   const [showTeamStats, setShowTeamStats] = useState(false);
-  const { teamNames, selectedTeams, setTeamNames, setSelectedTeams } = useTeamNames();
+  const { setTeamNames, setSelectedTeams } = useTeamNames();
 
-  const { data: games = [] } = useQuery<Game[]>({
-    queryKey: ["/api/games"],
+  // Obtener el juego actual
+  const { data: currentGame } = useQuery<Game>({
+    queryKey: ["/api/games", Number(id)],
+    enabled: !!id,
   });
 
+  // Obtener los equipos
+  const { data: teams = [] } = useQuery({
+    queryKey: ["/api/teams"],
+  });
+
+  // Obtener los jugadores del partido
   const { data: gamePlayers = [] } = useQuery<GamePlayer[]>({
     queryKey: ["/api/games", Number(id), "players"],
     enabled: !!id,
   });
 
-  const { data: teams = [] } = useQuery({
-    queryKey: ["/api/teams"],
-  });
-
-  // Encontrar el juego actual
-  const currentGame = games.find(g => g.id === Number(id));
-
+  // Actualizar nombres y IDs de equipos cuando se carga el juego
   useEffect(() => {
     if (currentGame && teams.length > 0) {
       const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
@@ -44,13 +46,13 @@ export default function GameView() {
 
         setSelectedTeams({
           home: homeTeam.id,
-          away: awayTeam.id
+          away: homeTeam.id
         });
       }
     }
   }, [currentGame, teams, setTeamNames, setSelectedTeams]);
 
-  if (!currentGame || !selectedTeams.home || !selectedTeams.away) {
+  if (!currentGame) {
     return <div className="p-8 text-center">Cargando...</div>;
   }
 
@@ -81,7 +83,7 @@ export default function GameView() {
 
             {/* Columna central: Jugadores del equipo local */}
             <div className="space-y-4">
-              <h2 className="text-xl font-bold">{teamNames.home}</h2>
+              <h2 className="text-xl font-bold">Equipo Local</h2>
               <PlayerStats
                 players={gamePlayers}
                 gameId={currentGame.id}
@@ -91,7 +93,7 @@ export default function GameView() {
 
             {/* Columna derecha: Jugadores del equipo visitante */}
             <div className="space-y-4">
-              <h2 className="text-xl font-bold">{teamNames.away}</h2>
+              <h2 className="text-xl font-bold">Equipo Visitante</h2>
               <PlayerStats
                 players={gamePlayers}
                 gameId={currentGame.id}

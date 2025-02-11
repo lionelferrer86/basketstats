@@ -16,13 +16,13 @@ import type { Player, GamePlayer, Game } from "@shared/schema";
 import { useTeamNames } from "@/contexts/TeamContext";
 
 interface PlayerStatsProps {
-  players: (Player | GamePlayer)[];
+  players: GamePlayer[];
   gameId?: number;
   teamId?: number;
 }
 
 function StatsDialog({ player, isOpen, onClose }: {
-  player: Player | GamePlayer;
+  player: GamePlayer;
   isOpen: boolean;
   onClose: () => void;
 }) {
@@ -69,7 +69,7 @@ function StatsDialog({ player, isOpen, onClose }: {
 
 export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   const { toast } = useToast();
-  const [selectedPlayer, setSelectedPlayer] = useState<Player | GamePlayer | null>(null);
+  const [selectedPlayer, setSelectedPlayer] = useState<GamePlayer | null>(null);
   const MAX_FOULS = 5;
   const { selectedTeams } = useTeamNames();
 
@@ -79,11 +79,13 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   });
 
   // Filter players by team
-  const displayPlayers = players.filter(p => {
-    if (!p) return false;
-    console.log('Filtering player:', p, 'for team:', teamId);
-    return p.team === teamId?.toString();
+  const teamPlayers = players.filter(player => {
+    if (!player || !teamId) return false;
+    console.log('Checking player:', player.name, 'team:', player.team, 'against teamId:', teamId);
+    return player.team === teamId.toString();
   });
+
+  console.log('Team players for team', teamId, ':', teamPlayers);
 
   // Find active game based on gameId or selected teams
   const activeGame = gameId
@@ -95,7 +97,8 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
 
   console.log('Active game:', activeGame);
   console.log('Players before filter:', players);
-  console.log('Players after filter:', displayPlayers);
+  console.log('Players after filter:', teamPlayers);
+
 
   const isGameFinished = activeGame?.status === "finished";
 
@@ -107,33 +110,30 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
       rebounds,
       assists,
     }: {
-      player: Player | GamePlayer;
+      player: GamePlayer;
       eventType: string;
       points?: number;
       rebounds?: number;
       assists?: number;
     }) => {
-      if (!activeGame) {
+      if (!gameId) {
         throw new Error("No hay un juego activo");
-      }
-
-      if (isGameFinished) {
-        throw new Error("El juego ya ha finalizado");
       }
 
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          playerId: player.number,
+          playerId: player.originalPlayerId,
           team: player.team,
           eventType,
           points,
           rebounds,
           assists,
-          gameId: activeGame.id,
+          gameId,
         }),
       });
+
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || "Error al registrar evento");
@@ -157,7 +157,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   });
 
   // Ordenar jugadores: primero por faltas (los expulsados al final) y luego por número
-  const sortedPlayers = [...displayPlayers].sort((a, b) => {
+  const sortedPlayers = [...teamPlayers].sort((a, b) => {
     // Si ambos están expulsados o ninguno está expulsado, ordenar por número
     if (
       (a.fouls >= MAX_FOULS && b.fouls >= MAX_FOULS) ||
@@ -170,7 +170,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   });
 
   console.log('Displaying players for team:', teamId, 'Count:', sortedPlayers.length);
-  console.log('Players team type:', displayPlayers.map(p => typeof p.team));
+  console.log('Players team type:', teamPlayers.map(p => typeof p.team));
   console.log('TeamId type:', typeof teamId);
 
   return (
