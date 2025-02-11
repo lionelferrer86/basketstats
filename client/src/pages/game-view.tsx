@@ -63,6 +63,7 @@ export default function GameView() {
               players={players || []}
               showStats={showTeamStats}
               setShowStats={setShowTeamStats}
+              gameId={currentGame.id}
             />
             <Button onClick={() => setShowTeamStats(true)} className="ml-4">
               Ver Estadísticas por Equipo
@@ -72,9 +73,7 @@ export default function GameView() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* Columna izquierda: Control de voz y lista de eventos */}
             <div className="space-y-4">
-              {/* Control de voz se adapta a su contenido */}
               <VoiceControl />
-              {/* Lista de eventos ocupa el espacio restante */}
               <EventList />
             </div>
 
