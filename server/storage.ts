@@ -133,7 +133,7 @@ export class DatabaseStorage implements IStorage {
     const player = await this.getPlayer(event.playerId);
     if (!player) throw new Error(`Jugador ${event.playerId} no encontrado`);
 
-    const isHome = player.team === game.homeTeamId.toString();
+    const isHome = parseInt(player.team) === game.homeTeamId;
     const teamType = isHome ? "Local" : "Visitante";
 
     let eventType = `${teamType}: ${player.name} `;

@@ -73,11 +73,11 @@ export default function GameView() {
 
   // Filtrar jugadores por equipo
   const homePlayers = players
-    .filter(p => p.team === currentGame.homeTeamId.toString())
+    .filter(p => parseInt(p.team) === currentGame.homeTeamId)
     .sort((a, b) => a.number - b.number);
 
   const awayPlayers = players
-    .filter(p => p.team === currentGame.awayTeamId.toString())
+    .filter(p => parseInt(p.team) === currentGame.awayTeamId)
     .sort((a, b) => a.number - b.number);
 
   return (
