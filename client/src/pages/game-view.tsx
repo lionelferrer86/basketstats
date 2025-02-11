@@ -61,29 +61,44 @@ export default function GameView() {
     return <div className="p-8 text-center">Error: No se encontró el partido</div>;
   }
 
-  // Find the teams
-  const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
-  const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
+  // Debug log para verificar los datos
+  console.log('Datos del juego y equipos:', {
+    currentGame: {
+      id: currentGame.id,
+      homeTeamId: currentGame.homeTeamId,
+      awayTeamId: currentGame.awayTeamId,
+      type: {
+        homeId: typeof currentGame.homeTeamId,
+        awayId: typeof currentGame.awayTeamId
+      }
+    },
+    equiposDisponibles: teams.map(t => ({
+      id: t.id,
+      type: typeof t.id,
+      name: t.name
+    }))
+  });
+
+  // Encontrar los equipos usando conversión explícita a número
+  const homeTeam = teams.find(t => Number(t.id) === Number(currentGame.homeTeamId));
+  const awayTeam = teams.find(t => Number(t.id) === Number(currentGame.awayTeamId));
 
   // Show error if teams are not found
   if (!homeTeam || !awayTeam) {
-    console.log('Teams not found:', {
-      currentGame: {
-        id: currentGame.id,
-        homeTeamId: currentGame.homeTeamId,
-        awayTeamId: currentGame.awayTeamId
+    console.log('Error al encontrar equipos:', {
+      equipoBuscado: {
+        local: currentGame.homeTeamId,
+        visitante: currentGame.awayTeamId
       },
-      teams: teams.map(t => ({
-        id: t.id,
-        name: t.name
-      })),
-      homeTeamFound: teams.find(t => t.id === currentGame.homeTeamId),
-      awayTeamFound: teams.find(t => t.id === currentGame.awayTeamId)
+      equiposEncontrados: {
+        local: homeTeam,
+        visitante: awayTeam
+      }
     });
     return <div className="p-8 text-center">Error: No se encontraron los equipos (Local: {currentGame.homeTeamId}, Visitante: {currentGame.awayTeamId})</div>;
   }
 
-  // Filter players based on team IDs
+  // Filter players based on team IDs using string comparison
   const homePlayers = gamePlayers
     .filter(p => p.team === homeTeam.id.toString())
     .sort((a, b) => a.number - b.number);
