@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import type { Game, Player, Team } from "@shared/schema";
 import { PlayerStats } from "@/components/player-stats";
@@ -9,12 +9,15 @@ import { Scoreboard } from "@/components/scoreboard";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Flag, BarChart2 } from "lucide-react";
+import { Flag, BarChart2, Timer } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 
 export default function GameView() {
   const { id } = useParams();
   const [showTeamStats, setShowTeamStats] = useState(false);
   const { setTeamNames, setSelectedTeams } = useTeamNames();
+  const { toast } = useToast();
 
   // Get current game
   const { data: currentGame, isLoading: isLoadingGame } = useQuery<Game>({
@@ -31,6 +34,59 @@ export default function GameView() {
   const { data: players = [], isLoading: isLoadingPlayers } = useQuery<Player[]>({
     queryKey: [`/api/games/${id}/players`],
     enabled: !!id,
+  });
+
+  const finishGame = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/games/${currentGame?.id}/finish`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games"] });
+      toast({ title: "Partido finalizado correctamente" });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al finalizar el partido",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const nextQuarter = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/games/${currentGame?.id}/next-quarter`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/games/${id}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+      const quarterNum = currentGame?.quarter || 1;
+      const quarterDescription = quarterNum <= 4 
+        ? `${quarterNum}º Cuarto`
+        : `Over Time ${quarterNum - 4}`;
+      toast({ title: `Fin del ${quarterDescription}` });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al avanzar al siguiente cuarto",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
   });
 
   useEffect(() => {
@@ -72,6 +128,11 @@ export default function GameView() {
     );
   }
 
+  const isGameFinished = currentGame.status === "finished";
+  const quarterDescription = currentGame.quarter <= 4 
+    ? `${currentGame.quarter}º Cuarto`
+    : `Over Time ${currentGame.quarter - 4}`;
+
   // Filtrar jugadores por equipo
   const homePlayers = players
     .filter(p => parseInt(p.team) === currentGame.homeTeamId)
@@ -93,17 +154,24 @@ export default function GameView() {
               setShowStats={setShowTeamStats}
             />
             <div className="flex flex-col gap-2">
-              <Button
-                onClick={() => {
-                  fetch(`/api/games/${currentGame.id}/finish`, {
-                    method: "POST",
-                  });
-                }}
-                className="ml-4 bg-[#C9082A] hover:bg-opacity-90"
-              >
-                <Flag className="h-4 w-4 mr-2" />
-                Finalizar Partido
-              </Button>
+              {!isGameFinished && (
+                <>
+                  <Button 
+                    onClick={() => nextQuarter.mutate()}
+                    className="ml-4 bg-[#17408B] hover:bg-opacity-90"
+                  >
+                    <Timer className="h-4 w-4 mr-2" />
+                    Finalizar {quarterDescription}
+                  </Button>
+                  <Button
+                    onClick={() => finishGame.mutate()}
+                    className="ml-4 bg-[#C9082A] hover:bg-opacity-90"
+                  >
+                    <Flag className="h-4 w-4 mr-2" />
+                    Finalizar Partido
+                  </Button>
+                </>
+              )}
               <Button onClick={() => setShowTeamStats(true)} className="ml-4">
                 <BarChart2 className="h-4 w-4 mr-2" />
                 Ver Estadísticas por Equipo

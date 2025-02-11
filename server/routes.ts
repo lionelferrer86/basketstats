@@ -107,8 +107,8 @@ export function registerRoutes(app: Express): Server {
       const player = await storage.addPlayer(result.data);
       res.json(player);
     } catch (error: any) {
-      res.status(500).json({ 
-        message: error.message || "Error al añadir jugador" 
+      res.status(500).json({
+        message: error.message || "Error al añadir jugador"
       });
     }
   });
@@ -151,8 +151,8 @@ export function registerRoutes(app: Express): Server {
       const event = await storage.addEvent(result.data);
       res.json(event);
     } catch (error: any) {
-      res.status(500).json({ 
-        message: error.message || "Error al registrar el evento" 
+      res.status(500).json({
+        message: error.message || "Error al registrar el evento"
       });
     }
   });
@@ -177,8 +177,8 @@ export function registerRoutes(app: Express): Server {
       console.log("Interpretación del comando:", interpretation);
 
       if (!interpretation) {
-        res.status(400).json({ 
-          message: "No se pudo interpretar el comando. Por favor intenta de otra manera." 
+        res.status(400).json({
+          message: "No se pudo interpretar el comando. Por favor intenta de otra manera."
         });
         return;
       }
@@ -206,8 +206,8 @@ export function registerRoutes(app: Express): Server {
           team: teamId,
           teamName: teamMsg
         });
-        res.status(404).json({ 
-          message: `No existe el jugador número ${interpretation.playerId} del equipo ${teamMsg}` 
+        res.status(404).json({
+          message: `No existe el jugador número ${interpretation.playerId} del equipo ${teamMsg}`
         });
         return;
       }
@@ -217,8 +217,8 @@ export function registerRoutes(app: Express): Server {
       res.json(interpretation);
     } catch (error: any) {
       console.error("Error en /api/interpret-command:", error);
-      res.status(500).json({ 
-        message: error.message || "Error al procesar el comando" 
+      res.status(500).json({
+        message: error.message || "Error al procesar el comando"
       });
     }
   });
@@ -239,8 +239,8 @@ export function registerRoutes(app: Express): Server {
       const team = await storage.addTeam(result.data);
       res.json(team);
     } catch (error: any) {
-      res.status(500).json({ 
-        message: error.message || "Error al añadir equipo" 
+      res.status(500).json({
+        message: error.message || "Error al añadir equipo"
       });
     }
   });
@@ -269,8 +269,8 @@ export function registerRoutes(app: Express): Server {
       res.json(game);
     } catch (error: any) {
       console.error('Error getting game:', error);
-      res.status(500).json({ 
-        message: error.message || "Error al obtener el juego" 
+      res.status(500).json({
+        message: error.message || "Error al obtener el juego"
       });
     }
   });
@@ -286,8 +286,8 @@ export function registerRoutes(app: Express): Server {
       const game = await storage.addGame(result.data);
       res.json(game);
     } catch (error: any) {
-      res.status(500).json({ 
-        message: error.message || "Error al crear el juego" 
+      res.status(500).json({
+        message: error.message || "Error al crear el juego"
       });
     }
   });
@@ -303,8 +303,8 @@ export function registerRoutes(app: Express): Server {
       const game = await storage.updateGameStatus(parseInt(req.params.id), status);
       res.json(game);
     } catch (error: any) {
-      res.status(500).json({ 
-        message: error.message || "Error al actualizar el estado del juego" 
+      res.status(500).json({
+        message: error.message || "Error al actualizar el estado del juego"
       });
     }
   });
@@ -314,8 +314,8 @@ export function registerRoutes(app: Express): Server {
       const game = await storage.updateGameStatus(parseInt(req.params.id), "finished");
       res.json(game);
     } catch (error: any) {
-      res.status(500).json({ 
-        message: error.message || "Error al finalizar el juego" 
+      res.status(500).json({
+        message: error.message || "Error al finalizar el juego"
       });
     }
   });
@@ -326,8 +326,8 @@ export function registerRoutes(app: Express): Server {
       await storage.deletePlayer(playerId);
       res.status(200).json({ message: "Jugador eliminado correctamente" });
     } catch (error: any) {
-      res.status(500).json({ 
-        message: error.message || "Error al eliminar el jugador" 
+      res.status(500).json({
+        message: error.message || "Error al eliminar el jugador"
       });
     }
   });
@@ -338,8 +338,8 @@ export function registerRoutes(app: Express): Server {
       await storage.deleteGame(gameId);
       res.status(200).json({ message: "Juego eliminado correctamente" });
     } catch (error: any) {
-      res.status(500).json({ 
-        message: error.message || "Error al eliminar el juego" 
+      res.status(500).json({
+        message: error.message || "Error al eliminar el juego"
       });
     }
   });
@@ -353,8 +353,43 @@ export function registerRoutes(app: Express): Server {
       res.json(gamePlayers);
     } catch (error: any) {
       console.error('Error getting game players:', error);
-      res.status(500).json({ 
-        message: error.message || "Error al obtener los jugadores del partido" 
+      res.status(500).json({
+        message: error.message || "Error al obtener los jugadores del partido"
+      });
+    }
+  });
+
+  app.post("/api/games/:id/next-quarter", async (req, res) => {
+    try {
+      const game = await storage.getGame(parseInt(req.params.id));
+      if (!game) {
+        res.status(404).json({ message: "Juego no encontrado" });
+        return;
+      }
+
+      if (game.status === "finished") {
+        res.status(400).json({ message: "No se puede avanzar el cuarto en un juego finalizado" });
+        return;
+      }
+
+      const quarterDescription = game.quarter <= 4
+        ? `${game.quarter}º Cuarto`
+        : `Over Time ${game.quarter - 4}`;
+
+      // Registrar el evento de fin de cuarto
+      await storage.addEvent({
+        playerId: 0, // Evento del sistema
+        team: "0", // Evento del sistema
+        eventType: `Fin del ${quarterDescription}`,
+        gameId: game.id
+      });
+
+      // Avanzar al siguiente cuarto
+      const updatedGame = await storage.updateGameQuarter(game.id, game.quarter + 1);
+      res.json(updatedGame);
+    } catch (error: any) {
+      res.status(500).json({
+        message: error.message || "Error al avanzar al siguiente cuarto"
       });
     }
   });

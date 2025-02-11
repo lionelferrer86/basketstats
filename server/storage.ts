@@ -35,6 +35,7 @@ export interface IStorage {
   deleteGame(id: number): Promise<void>;
   getGamePlayers(gameId: number): Promise<Player[]>;
   getTeam(id: number): Promise<Team | undefined>;
+  updateGameQuarter(gameId: number, quarter: number): Promise<Game>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -385,6 +386,16 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(games)
       .where(eq(games.id, id));
+  }
+  async updateGameQuarter(gameId: number, quarter: number): Promise<Game> {
+    const [game] = await db
+      .update(games)
+      .set({ quarter })
+      .where(eq(games.id, gameId))
+      .returning();
+
+    if (!game) throw new Error(`Juego ${gameId} no encontrado`);
+    return game;
   }
 }
 

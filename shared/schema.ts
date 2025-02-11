@@ -30,6 +30,7 @@ export const games = pgTable("games", {
   homeScore: integer("home_score").default(0).notNull(),
   awayScore: integer("away_score").default(0).notNull(),
   status: text("status").notNull(), 
+  quarter: integer("quarter").default(1).notNull(),
   startTime: timestamp("start_time"),
   endTime: timestamp("end_time"),
   createdAt: timestamp("created_at").defaultNow().notNull()
@@ -66,6 +67,7 @@ export const insertGameSchema = createInsertSchema(games).omit({
   id: true,
   homeScore: true,
   awayScore: true,
+  quarter: true,
   startTime: true,
   endTime: true,
   createdAt: true
