@@ -82,6 +82,7 @@ export default function GameView() {
               <h2 className="text-xl font-bold">{teamNames.home}</h2>
               <PlayerStats
                 players={players?.filter(p => p.team === selectedTeams.home?.toString()) || []}
+                gameId={currentGame.id}
               />
             </div>
 
@@ -90,6 +91,7 @@ export default function GameView() {
               <h2 className="text-xl font-bold">{teamNames.away}</h2>
               <PlayerStats
                 players={players?.filter(p => p.team === selectedTeams.away?.toString()) || []}
+                gameId={currentGame.id}
               />
             </div>
           </div>

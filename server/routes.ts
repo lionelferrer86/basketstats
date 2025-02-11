@@ -274,6 +274,17 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  app.get("/api/games/:id/players", async (req, res) => {
+    try {
+      const gamePlayers = await storage.getGamePlayers(parseInt(req.params.id));
+      res.json(gamePlayers);
+    } catch (error: any) {
+      res.status(500).json({ 
+        message: error.message || "Error al obtener los jugadores del partido" 
+      });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
