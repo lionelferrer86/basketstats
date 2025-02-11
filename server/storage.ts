@@ -60,9 +60,16 @@ export class DatabaseStorage implements IStorage {
 
   async addPlayer(player: InsertPlayer): Promise<Player> {
     // Verificar si ya existe un jugador con el mismo número en el equipo
-    const existingPlayer = await this.getPlayer(player.number, player.team);
-    if (existingPlayer) {
-      throw new Error(`Ya existe un jugador con el número ${player.number} en el equipo ${player.team === 'home' ? 'Local' : 'Visitante'}`);
+    const existingPlayers = await db
+      .select()
+      .from(players)
+      .where(and(
+        eq(players.number, player.number),
+        eq(players.team, player.team)
+      ));
+
+    if (existingPlayers.length > 0) {
+      throw new Error(`Ya existe un jugador con el número ${player.number} en el equipo`);
     }
 
     const [newPlayer] = await db
