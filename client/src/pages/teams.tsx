@@ -58,12 +58,119 @@ function DeleteConfirmationDialog({
   );
 }
 
+interface PlayerManagementDialogProps {
+  team: Team;
+  onClose: () => void;
+}
+
+function PlayerManagementDialog({ team, onClose }: PlayerManagementDialogProps) {
+  const { data: players = [] } = useQuery<Player[]>({
+    queryKey: ["/api/players"],
+  });
+
+  const teamPlayers = players
+    .filter(p => p.team === team.id.toString())
+    .sort((a, b) => a.number - b.number);
+
+  const [deletePlayerConfirm, setDeletePlayerConfirm] = useState<Player | null>(null);
+  const { toast } = useToast();
+
+  const deletePlayer = useMutation({
+    mutationFn: async (playerId: number) => {
+      const res = await fetch(`/api/players/${playerId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/players"] });
+      toast({ title: "Jugador eliminado correctamente" });
+      setDeletePlayerConfirm(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al eliminar el jugador",
+        description: error.message,
+        variant: "destructive",
+      });
+      setDeletePlayerConfirm(null);
+    },
+  });
+
+  return (
+    <Dialog open={true} onOpenChange={() => onClose()}>
+      <DialogContent className="sm:max-w-[600px]">
+        <DialogHeader>
+          <DialogTitle>Gestionar Jugadores - {team.name}</DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {/* Lista de jugadores */}
+          <div className="space-y-2">
+            <h3 className="font-medium">Jugadores del Equipo</h3>
+            {teamPlayers.length === 0 ? (
+              <div className="text-center py-4 text-gray-500">
+                No hay jugadores en este equipo
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {teamPlayers.map((player) => (
+                  <div
+                    key={player.id}
+                    className="flex items-center justify-between p-2 bg-gray-50 rounded-md hover:bg-gray-100"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">#{player.number}</span>
+                      <span>{player.name}</span>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setDeletePlayerConfirm(player)}
+                      className="h-8 w-8 p-0 bg-red-100 hover:bg-red-200 text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Formulario para añadir jugador */}
+          <div className="border-t pt-4">
+            <h3 className="font-medium mb-4">Añadir Nuevo Jugador</h3>
+            <AddPlayerForm
+              currentTeam={team.id.toString()}
+              teamName={team.name}
+              teamColor={team.color}
+              onClose={() => {}}
+            />
+          </div>
+        </div>
+
+        {/* Diálogo de confirmación para eliminar jugador */}
+        <DeleteConfirmationDialog
+          isOpen={!!deletePlayerConfirm}
+          onClose={() => setDeletePlayerConfirm(null)}
+          onConfirm={() => deletePlayerConfirm && deletePlayer.mutate(deletePlayerConfirm.id)}
+          title="Eliminar Jugador"
+          description={`¿Estás seguro de que deseas eliminar al jugador ${deletePlayerConfirm?.name}?`}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function TeamsPage() {
   const [newTeamName, setNewTeamName] = useState("");
   const [newTeamColor, setNewTeamColor] = useState("#000000");
-  const [selectedTeam, setSelectedTeam] = useState<{ id: number; color: string; name: string } | null>(null);
+  const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
   const [deleteTeamConfirm, setDeleteTeamConfirm] = useState<Team | null>(null);
-  const [deletePlayerConfirm, setDeletePlayerConfirm] = useState<Player | null>(null);
   const { toast } = useToast();
 
   const { data: teams = [] } = useQuery<Team[]>({
@@ -116,7 +223,7 @@ export default function TeamsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/teams"] });
       toast({ title: "Equipo eliminado correctamente" });
-      setDeleteTeamConfirm(null); //added
+      setDeleteTeamConfirm(null);
     },
     onError: (error: Error) => {
       toast({
@@ -124,33 +231,7 @@ export default function TeamsPage() {
         description: error.message,
         variant: "destructive",
       });
-      setDeleteTeamConfirm(null); //added
-    },
-  });
-
-  const deletePlayer = useMutation({
-    mutationFn: async (playerId: number) => {
-      const res = await fetch(`/api/players/${playerId}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message);
-      }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/players"] });
-      toast({ title: "Jugador eliminado correctamente" });
-      setDeletePlayerConfirm(null); //added
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error al eliminar el jugador",
-        description: error.message,
-        variant: "destructive",
-      });
-      setDeletePlayerConfirm(null); //added
+      setDeleteTeamConfirm(null);
     },
   });
 
@@ -180,14 +261,6 @@ export default function TeamsPage() {
       return;
     }
     setDeleteTeamConfirm(team);
-  };
-
-  const handleDeletePlayer = (player: Player) => {
-    setDeletePlayerConfirm(player);
-  };
-
-  const getTeamPlayers = (teamId: number) => {
-    return players.filter(p => p.team === teamId.toString());
   };
 
   return (
@@ -235,7 +308,7 @@ export default function TeamsPage() {
               className="p-4"
               style={{ borderLeft: `4px solid ${team.color}` }}
             >
-              <div className="flex justify-between items-center mb-4">
+              <div className="flex justify-between items-center">
                 <div className="flex items-center gap-2">
                   <div
                     className="w-4 h-4 rounded-full"
@@ -262,46 +335,17 @@ export default function TeamsPage() {
                   </Button>
                 </div>
               </div>
-
-              {/* Lista de jugadores del equipo */}
-              <div className="space-y-2">
-                {getTeamPlayers(team.id).map((player) => (
-                  <div
-                    key={player.id}
-                    className="flex justify-between items-center p-2 bg-gray-50 rounded hover:bg-gray-100"
-                  >
-                    <span>#{player.number} {player.name}</span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDeletePlayer(player)}
-                      className="h-8 w-8 p-0 hover:bg-red-100 hover:text-red-600"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
             </Card>
           ))}
         </div>
 
-        {/* Modal para añadir jugador */}
-        <Dialog open={!!selectedTeam} onOpenChange={() => setSelectedTeam(null)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Añadir Jugador</DialogTitle>
-            </DialogHeader>
-            {selectedTeam && (
-              <AddPlayerForm
-                currentTeam={selectedTeam.id.toString()}
-                teamName={selectedTeam.name}
-                teamColor={selectedTeam.color}
-                onClose={() => setSelectedTeam(null)}
-              />
-            )}
-          </DialogContent>
-        </Dialog>
+        {/* Diálogo de gestión de jugadores */}
+        {selectedTeam && (
+          <PlayerManagementDialog
+            team={selectedTeam}
+            onClose={() => setSelectedTeam(null)}
+          />
+        )}
 
         {/* Diálogo de confirmación para eliminar equipo */}
         <DeleteConfirmationDialog
@@ -310,15 +354,6 @@ export default function TeamsPage() {
           onConfirm={() => deleteTeamConfirm && deleteTeam.mutate(deleteTeamConfirm.id)}
           title="Eliminar Equipo"
           description={`¿Estás seguro de que deseas eliminar el equipo ${deleteTeamConfirm?.name}?`}
-        />
-
-        {/* Diálogo de confirmación para eliminar jugador */}
-        <DeleteConfirmationDialog
-          isOpen={!!deletePlayerConfirm}
-          onClose={() => setDeletePlayerConfirm(null)}
-          onConfirm={() => deletePlayerConfirm && deletePlayer.mutate(deletePlayerConfirm.id)}
-          title="Eliminar Jugador"
-          description={`¿Estás seguro de que deseas eliminar al jugador ${deletePlayerConfirm?.name}?`}
         />
       </div>
     </div>
