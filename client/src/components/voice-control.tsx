@@ -11,6 +11,7 @@ export function VoiceControl() {
   const [isListening, setIsListening] = useState(false);
   const [recognition, setRecognition] = useState<any>(null);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+  const [isReconnecting, setIsReconnecting] = useState(false);
   const { toast } = useToast();
   const { teamNames, selectedTeams } = useTeamNames();
 
@@ -105,83 +106,104 @@ export function VoiceControl() {
     }
   };
 
+  const initializeRecognition = () => {
+    if (!("webkitSpeechRecognition" in window)) {
+      throw new Error("Tu navegador no soporta el reconocimiento de voz");
+    }
+
+    const SpeechRecognition = (window as any).webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'es-ES';
+
+    recognition.onstart = () => {
+      console.log("Reconocimiento de voz iniciado");
+      setIsListening(true);
+      setIsReconnecting(false);
+    };
+
+    recognition.onresult = (event: { results: SpeechRecognitionResultList }) => {
+      console.log("Resultado recibido:", event);
+      const results = Array.from(event.results);
+      if (results.length > 0) {
+        const lastResult = results[results.length - 1];
+        if (lastResult.isFinal) {
+          const command = lastResult[0].transcript.trim();
+          console.log("Comando recibido:", command);
+
+          if (command) {
+            interpretCommand.mutate(command);
+          }
+        }
+      }
+    };
+
+    recognition.onerror = (event: { error: string }) => {
+      console.error("Error en reconocimiento:", event);
+      let errorMessage = "Hubo un problema al capturar el audio";
+
+      switch (event.error) {
+        case 'not-allowed':
+          errorMessage = "No se otorgaron permisos para el micrófono";
+          break;
+        case 'no-speech':
+          errorMessage = "No se detectó ningún comando de voz";
+          break;
+        case 'audio-capture':
+          errorMessage = "No se pudo acceder al micrófono";
+          break;
+        case 'network':
+          errorMessage = "Error de red al procesar el audio. Intentando reconectar...";
+          setIsReconnecting(true);
+          // Intentar reiniciar el reconocimiento después de un error de red
+          setTimeout(() => {
+            if (recognition) {
+              try {
+                recognition.start();
+              } catch (error) {
+                console.error("Error al reiniciar el reconocimiento:", error);
+              }
+            }
+          }, 1000);
+          break;
+        default:
+          errorMessage = `Error: ${event.error}`;
+      }
+
+      toast({
+        title: "Error en el reconocimiento de voz",
+        description: errorMessage,
+        variant: "destructive"
+      });
+
+      if (event.error !== 'network') {
+        setIsListening(false);
+      }
+    };
+
+    recognition.onend = () => {
+      console.log("Reconocimiento de voz finalizado");
+      if (!isReconnecting) {
+        setIsListening(false);
+      }
+    };
+
+    return recognition;
+  };
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       const setupRecognition = async () => {
         try {
-          // Verificar si el navegador soporta reconocimiento de voz
-          if (!("webkitSpeechRecognition" in window)) {
-            throw new Error("Tu navegador no soporta el reconocimiento de voz");
-          }
-
           // Verificar permisos del micrófono
           const hasPermission = await checkMicrophonePermission();
           if (!hasPermission) {
             throw new Error("No se otorgaron permisos para el micrófono");
           }
 
-          const SpeechRecognition = (window as any).webkitSpeechRecognition;
-          const recognition = new SpeechRecognition();
-
-          recognition.continuous = false;
-          recognition.interimResults = false;
-          recognition.lang = 'es-ES';
-
-          recognition.onstart = () => {
-            console.log("Reconocimiento de voz iniciado");
-            setIsListening(true);
-          };
-
-          recognition.onresult = (event: any) => {
-            console.log("Resultado recibido:", event);
-            const results = Array.from(event.results);
-            if (results.length > 0) {
-              const lastResult = results[results.length - 1];
-              if (lastResult.isFinal) {
-                const command = lastResult[0].transcript.trim();
-                console.log("Comando recibido:", command);
-
-                if (command) {
-                  interpretCommand.mutate(command);
-                }
-              }
-            }
-          };
-
-          recognition.onerror = (event: any) => {
-            console.error("Error en reconocimiento:", event);
-            let errorMessage = "Hubo un problema al capturar el audio";
-
-            switch (event.error) {
-              case 'not-allowed':
-                errorMessage = "No se otorgaron permisos para el micrófono";
-                break;
-              case 'no-speech':
-                errorMessage = "No se detectó ningún comando de voz";
-                break;
-              case 'audio-capture':
-                errorMessage = "No se pudo acceder al micrófono";
-                break;
-              case 'network':
-                errorMessage = "Error de red al procesar el audio";
-                break;
-              default:
-                errorMessage = `Error: ${event.error}`;
-            }
-
-            toast({
-              title: "Error en el reconocimiento de voz",
-              description: errorMessage,
-              variant: "destructive"
-            });
-            setIsListening(false);
-          };
-
-          recognition.onend = () => {
-            console.log("Reconocimiento de voz finalizado");
-            setIsListening(false);
-          };
-
+          const recognition = initializeRecognition();
           setRecognition(recognition);
         } catch (error: any) {
           console.error("Error al inicializar el reconocimiento de voz:", error);
@@ -269,7 +291,9 @@ export function VoiceControl() {
 
       <div className="p-3 text-sm text-gray-500">
         {isListening 
-          ? `Escuchando... Di por ejemplo:\n'3 puntos para el 22 de ${teamNames.home}' o 'rebote para el 22 de ${teamNames.away}'`
+          ? isReconnecting
+            ? "Reconectando el servicio de voz..."
+            : `Escuchando... Di por ejemplo:\n'3 puntos para el 22 de ${teamNames.home}' o 'rebote para el 22 de ${teamNames.away}'`
           : "Haz clic en el micrófono para activar el control de voz"
         }
       </div>
