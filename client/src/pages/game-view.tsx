@@ -38,6 +38,8 @@ export default function GameView() {
       const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
       const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
 
+      console.log('Setting teams:', { homeTeam, awayTeam });
+
       if (homeTeam && awayTeam) {
         setTeamNames({
           home: homeTeam.name,
@@ -46,7 +48,7 @@ export default function GameView() {
 
         setSelectedTeams({
           home: homeTeam.id,
-          away: homeTeam.id
+          away: awayTeam.id  // Fixed: was using homeTeam.id instead of awayTeam.id
         });
       }
     }

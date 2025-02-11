@@ -7,7 +7,7 @@ import { Flag } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import type { Player, Game } from "@shared/schema";
+import type { Game, GamePlayer } from "@shared/schema";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,7 +21,7 @@ import {
 import { useState } from "react";
 
 interface ScoreboardProps {
-  players: Player[];
+  players: GamePlayer[];
   showStats: boolean;
   setShowStats: (show: boolean) => void;
   gameId?: number;
@@ -32,12 +32,12 @@ export function Scoreboard({ players, showStats, setShowStats, gameId }: Scorebo
   const { toast } = useToast();
   const [showFinishConfirm, setShowFinishConfirm] = useState(false);
 
-  const { data: games = [] } = useQuery<Game[]>({
-    queryKey: ["/api/games"],
+  const { data: game } = useQuery<Game>({
+    queryKey: ["/api/games", gameId],
+    enabled: !!gameId
   });
 
-  const currentGame = gameId ? games.find(g => g.id === gameId) : undefined;
-  const isGameFinished = currentGame?.status === "finished";
+  const isGameFinished = game?.status === "finished";
 
   const finishGame = useMutation({
     mutationFn: async () => {
@@ -66,10 +66,11 @@ export function Scoreboard({ players, showStats, setShowStats, gameId }: Scorebo
   });
 
   const getTeamScore = (team: "home" | "away") => {
-    const teamId = team === "home" ? selectedTeams.home : selectedTeams.away;
+    if (!game) return 0;
+    const teamId = team === "home" ? game.homeTeamId : game.awayTeamId;
     return players
-      .filter(p => p.team === teamId?.toString())
-      .reduce((sum, p) => sum + p.points, 0);
+      .filter(p => p.team === teamId.toString())
+      .reduce((sum, p) => sum + (p.points || 0), 0);
   };
 
   const homeScore = getTeamScore("home");
