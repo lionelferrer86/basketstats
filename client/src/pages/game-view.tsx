@@ -55,9 +55,14 @@ export default function GameView() {
     return <div className="p-8 text-center">Cargando...</div>;
   }
 
-  // Filter players only when currentGame is available
-  const homePlayers = gamePlayers.filter(p => p.team === currentGame.homeTeamId?.toString());
-  const awayPlayers = gamePlayers.filter(p => p.team === currentGame.awayTeamId?.toString());
+  // Filter players based on team IDs
+  const homePlayers = gamePlayers.filter(p => 
+    p.team === currentGame.homeTeamId.toString()
+  ).sort((a, b) => a.number - b.number);
+
+  const awayPlayers = gamePlayers.filter(p => 
+    p.team === currentGame.awayTeamId.toString()
+  ).sort((a, b) => a.number - b.number);
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] pb-8">
@@ -76,13 +81,11 @@ export default function GameView() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Left column: Voice control and event list */}
             <div className="space-y-4">
               <VoiceControl />
               <EventList />
             </div>
 
-            {/* Center column: Home team players */}
             <div className="space-y-4">
               <h2 className="text-xl font-bold">{teamNames.home}</h2>
               <PlayerStats
@@ -91,7 +94,6 @@ export default function GameView() {
               />
             </div>
 
-            {/* Right column: Away team players */}
             <div className="space-y-4">
               <h2 className="text-xl font-bold">{teamNames.away}</h2>
               <PlayerStats

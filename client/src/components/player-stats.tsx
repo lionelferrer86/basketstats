@@ -91,7 +91,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
       rebounds?: number;
       assists?: number;
     }) => {
-      if (!currentGame) {
+      if (!gameId) {
         throw new Error("No hay un juego activo");
       }
 
@@ -109,7 +109,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
           points,
           rebounds,
           assists,
-          gameId: currentGame.id,
+          gameId: gameId,
         }),
       });
 
@@ -215,7 +215,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
                       onClick={() => addEvent.mutateAsync({
                         player,
                         eventType: "Anotación de 3 puntos",
-                        points: 3
+                        points: 3,
                       })}
                       className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
                       disabled={hasFouledOut || isGameFinished}
@@ -227,7 +227,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
                       onClick={() => addEvent.mutateAsync({
                         player,
                         eventType: "Anotación de 2 puntos",
-                        points: 2
+                        points: 2,
                       })}
                       className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
                       disabled={hasFouledOut || isGameFinished}
@@ -239,7 +239,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
                       onClick={() => addEvent.mutateAsync({
                         player,
                         eventType: "Capturó un rebote",
-                        rebounds: 1
+                        rebounds: 1,
                       })}
                       className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
                       disabled={hasFouledOut || isGameFinished}
@@ -251,7 +251,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
                       onClick={() => addEvent.mutateAsync({
                         player,
                         eventType: "Dio una asistencia",
-                        assists: 1
+                        assists: 1,
                       })}
                       className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
                       disabled={hasFouledOut || isGameFinished}
@@ -262,7 +262,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
                       size="sm"
                       onClick={() => addEvent.mutateAsync({
                         player,
-                        eventType: "falta"
+                        eventType: "falta",
                       })}
                       className={`${
                         hasFouledOut
