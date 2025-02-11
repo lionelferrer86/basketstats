@@ -33,7 +33,8 @@ export function VoiceControl() {
 
   const activeGame = games.find(
     g => 
-      (g.homeTeamId === selectedTeams.home && g.awayTeamId === selectedTeams.away) &&
+      g.homeTeamId === selectedTeams.home &&
+      g.awayTeamId === selectedTeams.away &&
       g.status !== "finished"
   );
 
@@ -169,6 +170,14 @@ export function VoiceControl() {
         description: error.message,
         variant: "destructive"
       });
+    } finally {
+      // Asegurar que la grabación se detenga y el estado se limpie
+      if (mediaRecorderRef.current && isRecording) {
+        mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+        setIsRecording(false);
+      }
+      silenceStartRef.current = null;
+      recordingStartRef.current = null;
     }
   };
 
