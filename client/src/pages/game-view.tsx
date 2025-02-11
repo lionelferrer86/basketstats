@@ -9,6 +9,7 @@ import { Scoreboard } from "@/components/scoreboard";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { X, BarChart2 } from "lucide-react";
 
 export default function GameView() {
   const { id } = useParams();
@@ -100,9 +101,11 @@ export default function GameView() {
                 }}
                 className="ml-4 bg-[#C9082A] hover:bg-opacity-90"
               >
+                <X className="h-4 w-4 mr-2" />
                 Finalizar Partido
               </Button>
               <Button onClick={() => setShowTeamStats(true)} className="ml-4">
+                <BarChart2 className="h-4 w-4 mr-2" />
                 Ver Estadísticas por Equipo
               </Button>
             </div>
