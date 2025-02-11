@@ -22,7 +22,7 @@ export default function GameView() {
   });
 
   // Get teams with proper typing
-  const { data: teams = [] } = useQuery<Team[]>({
+  const { data: teams = [], isLoading: isLoadingTeams } = useQuery<Team[]>({
     queryKey: ["/api/teams"],
   });
 
@@ -51,8 +51,28 @@ export default function GameView() {
     }
   }, [currentGame, teams, setTeamNames, setSelectedTeams]);
 
-  if (isLoadingGame || isLoadingPlayers || !currentGame) {
+  // Show loading state while any data is being fetched
+  if (isLoadingGame || isLoadingTeams || isLoadingPlayers) {
     return <div className="p-8 text-center">Cargando...</div>;
+  }
+
+  // Show error if game is not found
+  if (!currentGame) {
+    return <div className="p-8 text-center">Error: No se encontró el partido</div>;
+  }
+
+  // Find the teams
+  const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
+  const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
+
+  // Show error if teams are not found
+  if (!homeTeam || !awayTeam) {
+    console.error('Teams not found:', {
+      homeTeamId: currentGame.homeTeamId,
+      awayTeamId: currentGame.awayTeamId,
+      availableTeams: teams.map(t => ({ id: t.id, name: t.name }))
+    });
+    return <div className="p-8 text-center">Error: No se encontraron los equipos</div>;
   }
 
   // Filter players based on team IDs and ensure they have required data
@@ -65,13 +85,6 @@ export default function GameView() {
     .filter(p => Number(p.team) === currentGame.awayTeamId)
     .filter(p => p.name && p.number)
     .sort((a, b) => a.number - b.number);
-
-  const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
-  const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
-
-  if (!homeTeam || !awayTeam) {
-    return <div className="p-8 text-center">Error: No se encontraron los equipos</div>;
-  }
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] pb-8">
