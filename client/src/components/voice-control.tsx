@@ -91,52 +91,84 @@ export function VoiceControl() {
   });
 
   useEffect(() => {
-    if (typeof window !== "undefined" && "webkitSpeechRecognition" in window) {
-      const recognition = new (window as any).webkitSpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = 'es-ES';
+    if (typeof window !== "undefined") {
+      try {
+        // Verificar si el navegador soporta reconocimiento de voz
+        if ("webkitSpeechRecognition" in window) {
+          const SpeechRecognition = (window as any).webkitSpeechRecognition;
+          const recognition = new SpeechRecognition();
 
-      recognition.onresult = async (event: any) => {
-        const lastResult = Array.from(event.results).pop();
-        if (lastResult && lastResult.isFinal) {
-          const command = lastResult[0].transcript.trim();
-          console.log("Comando recibido:", command);
+          recognition.continuous = false;
+          recognition.interimResults = false;
+          recognition.lang = 'es-ES';
 
-          recognition.stop();
-          setIsListening(false);
+          recognition.onstart = () => {
+            console.log("Reconocimiento de voz iniciado");
+            setIsListening(true);
+          };
 
-          if (command) {
-            interpretCommand.mutate(command);
-          }
+          recognition.onresult = (event: any) => {
+            const results = Array.from(event.results);
+            if (results.length > 0) {
+              const lastResult = results[results.length - 1];
+              if (lastResult.isFinal) {
+                const command = lastResult[0].transcript.trim();
+                console.log("Comando recibido:", command);
+
+                if (command) {
+                  interpretCommand.mutate(command);
+                }
+              }
+            }
+          };
+
+          recognition.onerror = (event: any) => {
+            console.error("Error en reconocimiento:", event);
+            let errorMessage = "Hubo un problema al capturar el audio";
+
+            if (event.error === 'not-allowed') {
+              errorMessage = "No se otorgaron permisos para el micrófono";
+            } else if (event.error === 'no-speech') {
+              errorMessage = "No se detectó ningún comando de voz";
+            }
+
+            toast({
+              title: "Error en el reconocimiento de voz",
+              description: errorMessage,
+              variant: "destructive"
+            });
+            setIsListening(false);
+          };
+
+          recognition.onend = () => {
+            console.log("Reconocimiento de voz finalizado");
+            setIsListening(false);
+          };
+
+          setRecognition(recognition);
+        } else {
+          console.error("El navegador no soporta reconocimiento de voz");
+          toast({
+            title: "Navegador no compatible",
+            description: "Tu navegador no soporta el reconocimiento de voz",
+            variant: "destructive"
+          });
         }
-      };
-
-      recognition.onerror = (event: any) => {
-        console.error("Error en reconocimiento:", event);
+      } catch (error) {
+        console.error("Error al inicializar el reconocimiento de voz:", error);
         toast({
-          title: "Error en el reconocimiento de voz",
-          description: "Hubo un problema al capturar el audio",
+          title: "Error de inicialización",
+          description: "No se pudo inicializar el reconocimiento de voz",
           variant: "destructive"
         });
-        setIsListening(false);
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-
-      setRecognition(recognition);
-
-      return () => {
-        if (recognition) {
-          recognition.stop();
-          recognition.onresult = null;
-          recognition.onerror = null;
-          recognition.onend = null;
-        }
-      };
+      }
     }
+
+    return () => {
+      if (recognition) {
+        recognition.stop();
+      }
+    };
   }, []);
 
   const toggleListening = () => {
@@ -157,17 +189,26 @@ export function VoiceControl() {
       return;
     }
 
-    if (isListening) {
-      recognition.stop();
-      toast({ title: "Control de voz desactivado" });
-    } else {
-      recognition.start();
-      toast({ 
-        title: "Control de voz activado",
-        description: `Puedes decir:\n- 'tres puntos para el 22 de ${teamNames.home}'\n- 'el 5 de ${teamNames.away} hace una canasta'\n- 'rebote para el 22 de ${teamNames.home}'`
+    try {
+      if (isListening) {
+        recognition.stop();
+        toast({ title: "Control de voz desactivado" });
+      } else {
+        recognition.start();
+        toast({ 
+          title: "Control de voz activado",
+          description: `Puedes decir:\n- 'tres puntos para el 22 de ${teamNames.home}'\n- 'el 5 de ${teamNames.away} hace una canasta'\n- 'rebote para el 22 de ${teamNames.home}'`
+        });
+      }
+    } catch (error) {
+      console.error("Error al toggle reconocimiento:", error);
+      toast({
+        title: "Error al activar/desactivar el reconocimiento",
+        description: "Hubo un problema con el control de voz",
+        variant: "destructive"
       });
+      setIsListening(false);
     }
-    setIsListening(!isListening);
   };
 
   return (
