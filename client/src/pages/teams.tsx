@@ -70,7 +70,7 @@ function PlayerManagementDialog({ team, onClose }: PlayerManagementDialogProps) 
   });
 
   const teamPlayers = players
-    .filter(p => p.team === team.id.toString())
+    .filter(p => p.team === team.id)
     .sort((a, b) => a.number - b.number);
 
   const [deletePlayerConfirm, setDeletePlayerConfirm] = useState<Player | null>(null);
@@ -146,7 +146,7 @@ function PlayerManagementDialog({ team, onClose }: PlayerManagementDialogProps) 
               <div className="border-t pt-4">
                 <h3 className="font-medium mb-4">Añadir Nuevo Jugador</h3>
                 <AddPlayerForm
-                  currentTeam={team.id.toString()}
+                  currentTeam={team.id}
                   teamName={team.name}
                   teamColor={team.color}
                   onClose={() => {}}
@@ -253,7 +253,7 @@ export default function TeamsPage() {
   };
 
   const handleDeleteTeam = (team: Team) => {
-    const teamPlayers = players.filter(p => p.team === team.id.toString());
+    const teamPlayers = players.filter(p => p.team === team.id);
     if (teamPlayers.length > 0) {
       toast({
         title: "No se puede eliminar el equipo",
