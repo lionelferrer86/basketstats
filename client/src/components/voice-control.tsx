@@ -215,11 +215,11 @@ export function VoiceControl() {
           "Selecciona un juego activo para usar el control de voz"
         ) : isRecording ? (
           <div className="space-y-2">
-            <p>Grabando... Di alguno de estos comandos:</p>
+            <p>Grabando... Di un comando como:</p>
             <ul className="list-disc pl-4">
-              <li>{`"3 puntos para el 12 de ${teamNames.home}"`}</li>
-              <li>{`"rebote para el 21 de ${teamNames.home}"`}</li>
-              <li>{`"asistencia del 5 de ${teamNames.away}"`}</li>
+              <li>"tres puntos para el jugador 10"</li>
+              <li>"rebote para el número 21"</li>
+              <li>"canasta del 15"</li>
             </ul>
           </div>
         ) : (
