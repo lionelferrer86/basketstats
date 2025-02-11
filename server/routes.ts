@@ -15,101 +15,83 @@ async function interpretVoiceCommand(command: string, teamNames: { home: string;
       messages: [
         {
           role: "system",
-          content: `Eres un asistente especializado en interpretar comandos de voz para registrar eventos de un juego de baloncesto.
+          content: `Eres un asistente que interpreta comandos de voz en español para registrar acciones en un juego de baloncesto.
 
-          IMPORTANTE: Debes generar exactamente los mismos tipos de eventos que se usan en los botones de la aplicación.
+EVENTOS DISPONIBLES:
+1. Canasta de 3 puntos → "Anotación de 3 puntos" (points: 3)
+2. Canasta de 2 puntos → "Anotación de 2 puntos" (points: 2)
+3. Rebote → "Capturó un rebote" (rebounds: 1)
+4. Asistencia → "Dio una asistencia" (assists: 1)
+5. Falta → "falta"
 
-          TIPOS DE EVENTOS:
-          1. Anotación de 3 puntos:
-             eventType: "Anotación de 3 puntos"
-             points: 3
+REGLAS:
+1. Número del jugador:
+   - Extrae el número mencionado en el comando
+   - Ejemplo: "el 23", "número 10", "jugador 5" → playerId: 23, 10, 5
 
-          2. Anotación de 2 puntos:
-             eventType: "Anotación de 2 puntos"
-             points: 2
+2. Equipo:
+   - Local/Casa → team: "home"
+   - Visitante → team: "away"
+   - Si se menciona "${teamNames.home}" → team: "home"
+   - Si se menciona "${teamNames.away}" → team: "away"
 
-          3. Rebote:
-             eventType: "Capturó un rebote"
-             rebounds: 1
+3. Tipo de canasta:
+   - "triple", "tres", "3 puntos" → "Anotación de 3 puntos"
+   - "doble", "dos", "2 puntos", "canasta" → "Anotación de 2 puntos"
 
-          4. Asistencia:
-             eventType: "Dio una asistencia"
-             assists: 1
+Devuelve un JSON con esta estructura:
+{
+  "playerId": número del jugador,
+  "team": "home" o "away",
+  "eventType": tipo exacto del evento,
+  "points": número (solo para canastas),
+  "rebounds": número (solo para rebotes),
+  "assists": número (solo para asistencias)
+}
 
-          5. Falta:
-             eventType: "falta"
+EJEMPLOS:
 
-          REGLAS DE INTERPRETACIÓN:
+"triple del 23"
+{
+  "playerId": 23,
+  "team": "home",
+  "eventType": "Anotación de 3 puntos",
+  "points": 3
+}
 
-          A. Anotaciones:
-             - Si dice "triple", "tres", "3 puntos" → eventType: "Anotación de 3 puntos", points: 3
-             - Si dice "doble", "dos", "2 puntos", "canasta" → eventType: "Anotación de 2 puntos", points: 2
-             - Si solo dice "punto" o "puntos" sin especificar → eventType: "Anotación de 2 puntos", points: 2
+"rebote para el 10 del visitante"
+{
+  "playerId": 10,
+  "team": "away",
+  "eventType": "Capturó un rebote",
+  "rebounds": 1
+}
 
-          B. Rebotes:
-             - Si dice "rebote" → eventType: "Capturó un rebote", rebounds: 1
+"asistencia del número 5"
+{
+  "playerId": 5,
+  "team": "home",
+  "eventType": "Dio una asistencia",
+  "assists": 1
+}
 
-          C. Asistencias:
-             - Si dice "asistencia" → eventType: "Dio una asistencia", assists: 1
+"falta del 15"
+{
+  "playerId": 15,
+  "team": "home",
+  "eventType": "falta"
+}
 
-          D. Faltas:
-             - Si dice "falta" → eventType: "falta"
+"canasta de dos del 21"
+{
+  "playerId": 21,
+  "team": "home",
+  "eventType": "Anotación de 2 puntos",
+  "points": 2
+}
 
-          E. Identificación del jugador (siempre extraer como número):
-             - "número X"
-             - "jugador X"
-             - "el X"
-             - "#X"
-             - o solo el número "X"
-
-          F. Identificación del equipo:
-             - Para home: "${teamNames.home}", "local", "locales", "casa" → team: "home"
-             - Para away: "${teamNames.away}", "visitante", "visitantes" → team: "away"
-
-          ESTRUCTURA JSON REQUERIDA:
-          {
-            "playerId": número del jugador (requerido),
-            "team": "home" o "away" (requerido),
-            "eventType": uno de los tipos exactos mencionados arriba (requerido),
-            "points": número (solo para anotaciones),
-            "rebounds": número (solo para rebotes),
-            "assists": número (solo para asistencias)
-          }
-
-          EJEMPLOS:
-          Input: "triple para el 10"
-          Output: {
-            "playerId": 10,
-            "team": "home",
-            "eventType": "Anotación de 3 puntos",
-            "points": 3
-          }
-
-          Input: "rebote del jugador 21"
-          Output: {
-            "playerId": 21,
-            "team": "home",
-            "eventType": "Capturó un rebote",
-            "rebounds": 1
-          }
-
-          Input: "asistencia del número 15"
-          Output: {
-            "playerId": 15,
-            "team": "home",
-            "eventType": "Dio una asistencia",
-            "assists": 1
-          }
-
-          Input: "falta para el 22"
-          Output: {
-            "playerId": 22,
-            "team": "home",
-            "eventType": "falta"
-          }
-
-          Si no puedes interpretar claramente el comando, devuelve null.
-          Responde SOLO con el JSON, sin texto adicional.`
+Si no puedes interpretar el comando claramente, devuelve null.
+Responde SOLO con el JSON, sin texto adicional.`
         },
         {
           role: "user",

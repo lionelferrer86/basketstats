@@ -245,12 +245,12 @@ export function VoiceControl() {
       mediaRecorderRef.current.start();
       setIsRecording(true);
 
-      // Detener la grabación automáticamente después de 2 segundos
+      // Detener la grabación automáticamente después de 1.5 segundos
       setTimeout(() => {
         if (mediaRecorderRef.current && isRecording) {
           mediaRecorderRef.current.stop();
         }
-      }, 2000);
+      }, 1500);
 
       toast({ 
         title: "Control de voz activado",
@@ -327,7 +327,7 @@ export function VoiceControl() {
           <div className="space-y-2">
             <p>Grabando... Di un comando como:</p>
             <ul className="list-disc pl-4">
-              <li>"tres puntos para el jugador 10"</li>
+              <li>"triple para el jugador 10"</li>
               <li>"rebote para el número 21"</li>
               <li>"canasta del 15"</li>
             </ul>
