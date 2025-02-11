@@ -21,7 +21,7 @@ export default function GameView() {
     enabled: !!id,
   });
 
-  // Get teams with proper typing
+  // Get teams
   const { data: teams = [], isLoading: isLoadingTeams } = useQuery<Team[]>({
     queryKey: ["/api/teams"],
   });
@@ -61,49 +61,35 @@ export default function GameView() {
     return <div className="p-8 text-center">Error: No se encontró el partido</div>;
   }
 
-  // Debug log to check values
-  console.log('Debug values:', {
-    currentGame: {
-      id: currentGame.id,
-      homeTeamId: currentGame.homeTeamId,
-      awayTeamId: currentGame.awayTeamId,
-    },
-    teams: teams.map(t => ({
-      id: t.id,
-      typeId: typeof t.id,
-      name: t.name
-    }))
-  });
-
-  // Find the teams using strict comparison
+  // Find the teams
   const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
   const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
 
   // Show error if teams are not found
   if (!homeTeam || !awayTeam) {
-    console.error('Teams not found:', {
-      currentGame,
-      homeTeamId: currentGame.homeTeamId,
-      awayTeamId: currentGame.awayTeamId,
-      teams,
-      teamsFound: {
-        homeTeam: teams.find(t => t.id === currentGame.homeTeamId),
-        awayTeam: teams.find(t => t.id === currentGame.awayTeamId),
+    console.log('Teams not found:', {
+      currentGame: {
+        id: currentGame.id,
+        homeTeamId: currentGame.homeTeamId,
+        awayTeamId: currentGame.awayTeamId
       },
-      teamIds: teams.map(t => t.id)
+      teams: teams.map(t => ({
+        id: t.id,
+        name: t.name
+      })),
+      homeTeamFound: teams.find(t => t.id === currentGame.homeTeamId),
+      awayTeamFound: teams.find(t => t.id === currentGame.awayTeamId)
     });
     return <div className="p-8 text-center">Error: No se encontraron los equipos (Local: {currentGame.homeTeamId}, Visitante: {currentGame.awayTeamId})</div>;
   }
 
-  // Filter players based on team IDs and ensure they have required data
+  // Filter players based on team IDs
   const homePlayers = gamePlayers
-    .filter(p => p.team === currentGame.homeTeamId.toString())
-    .filter(p => p.name && p.number)
+    .filter(p => p.team === homeTeam.id.toString())
     .sort((a, b) => a.number - b.number);
 
   const awayPlayers = gamePlayers
-    .filter(p => p.team === currentGame.awayTeamId.toString())
-    .filter(p => p.name && p.number)
+    .filter(p => p.team === awayTeam.id.toString())
     .sort((a, b) => a.number - b.number);
 
   return (
