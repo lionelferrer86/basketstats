@@ -44,8 +44,8 @@ export default function GameView() {
         });
 
         setSelectedTeams({
-          home: homeTeam.id,
-          away: awayTeam.id
+          home: currentGame.homeTeamId,
+          away: currentGame.awayTeamId
         });
       }
     }
@@ -56,8 +56,8 @@ export default function GameView() {
   }
 
   // Asegurarse de que currentGame existe antes de filtrar los jugadores
-  const homePlayers = gamePlayers.filter(p => p.team === '1');
-  const awayPlayers = gamePlayers.filter(p => p.team === '2');
+  const homePlayers = gamePlayers.filter(p => p.team === currentGame.homeTeamId.toString());
+  const awayPlayers = gamePlayers.filter(p => p.team === currentGame.awayTeamId.toString());
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] pb-8">

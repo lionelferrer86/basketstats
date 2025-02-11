@@ -23,7 +23,7 @@ interface TeamStatsDialogProps {
 }
 
 function TeamTable({ players }: { players: Player[] }) {
-  // Calcular totales
+  // Calculate totals
   const totals = players.reduce(
     (acc, player) => ({
       points: acc.points + player.points,
@@ -63,7 +63,7 @@ function TeamTable({ players }: { players: Player[] }) {
             <TableCell className="text-right">{player.fouls}</TableCell>
           </TableRow>
         ))}
-        {/* Fila de totales */}
+        {/* Total row */}
         <TableRow className="font-bold">
           <TableCell>TOTAL EQUIPO</TableCell>
           <TableCell className="text-right">{totals.points}</TableCell>
