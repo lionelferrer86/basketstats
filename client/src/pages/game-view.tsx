@@ -91,9 +91,11 @@ export default function GameView() {
               showStats={showTeamStats}
               setShowStats={setShowTeamStats}
             />
-            <Button onClick={() => setShowTeamStats(true)} className="ml-4">
-              Ver Estadísticas por Equipo
-            </Button>
+            <div className="flex flex-col gap-2">
+              <Button onClick={() => setShowTeamStats(true)} className="ml-4">
+                Ver Estadísticas por Equipo
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -103,8 +105,10 @@ export default function GameView() {
             </div>
 
             <div className="space-y-4">
-              <h2 className="text-xl font-bold text-[#333333]">{homeTeam.name}</h2>
-              <div className="w-8 h-8 rounded-full mb-2" style={{ backgroundColor: homeTeam.color }} />
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full" style={{ backgroundColor: homeTeam.color }} />
+                <h2 className="text-xl font-bold text-[#333333]">{homeTeam.name}</h2>
+              </div>
               <PlayerStats
                 players={homePlayers}
                 gameId={currentGame.id}
@@ -112,8 +116,10 @@ export default function GameView() {
             </div>
 
             <div className="space-y-4">
-              <h2 className="text-xl font-bold text-[#333333]">{awayTeam.name}</h2>
-              <div className="w-8 h-8 rounded-full mb-2" style={{ backgroundColor: awayTeam.color }} />
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full" style={{ backgroundColor: awayTeam.color }} />
+                <h2 className="text-xl font-bold text-[#333333]">{awayTeam.name}</h2>
+              </div>
               <PlayerStats
                 players={awayPlayers}
                 gameId={currentGame.id}
