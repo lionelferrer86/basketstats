@@ -46,7 +46,7 @@ export function CreateGameForm() {
     onSuccess: (game) => {
       queryClient.invalidateQueries({ queryKey: ["/api/games"] });
       toast({ title: "Partido creado correctamente" });
-      navigate(`/game/${game.id}`);
+      navigate(`/games/${game.id}`);
     },
     onError: (error: Error) => {
       toast({
@@ -119,8 +119,8 @@ export function CreateGameForm() {
           </div>
         </div>
 
-        <Button 
-          type="submit" 
+        <Button
+          type="submit"
           className="w-full"
           disabled={createGame.isPending}
         >

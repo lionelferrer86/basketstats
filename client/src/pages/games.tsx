@@ -86,7 +86,7 @@ export default function GamesPage() {
               </div>
 
               <Button
-                onClick={() => navigate(`/game/${game.id}`)}
+                onClick={() => navigate(`/games/${game.id}`)}
                 className="w-full"
                 variant="outline"
               >
