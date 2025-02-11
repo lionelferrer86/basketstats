@@ -209,20 +209,28 @@ export function registerRoutes(app: Express): Server {
   });
 
   app.get("/api/games/:id", async (req, res) => {
-    const game = await storage.getGame(parseInt(req.params.id));
-    if (!game) {
-      res.status(404).json({ message: "Juego no encontrado" });
-      return;
-    }
+    try {
+      const game = await storage.getGame(parseInt(req.params.id));
+      if (!game) {
+        res.status(404).json({ message: "Juego no encontrado" });
+        return;
+      }
 
-    // Si el juego está pendiente, iniciarlo automáticamente
-    if (game.status === "pending") {
-      const updatedGame = await storage.updateGameStatus(game.id, "in_progress");
-      res.json(updatedGame);
-      return;
-    }
+      // Si el juego está pendiente, iniciarlo automáticamente
+      if (game.status === "pending") {
+        console.log(`Iniciando juego ${game.id} automáticamente`);
+        const updatedGame = await storage.updateGameStatus(game.id, "in_progress");
+        res.json(updatedGame);
+        return;
+      }
 
-    res.json(game);
+      res.json(game);
+    } catch (error: any) {
+      console.error('Error getting game:', error);
+      res.status(500).json({ 
+        message: error.message || "Error al obtener el juego" 
+      });
+    }
   });
 
   app.post("/api/games", async (req, res) => {
@@ -296,8 +304,10 @@ export function registerRoutes(app: Express): Server {
 
   app.get("/api/games/:id/players", async (req, res) => {
     try {
+      console.log(`Obteniendo jugadores para el juego ${req.params.id}`);
       const gamePlayers = await storage.getGamePlayers(parseInt(req.params.id));
-      console.log(`Retrieved ${gamePlayers.length} players for game ${req.params.id}`);
+      console.log(`Recuperados ${gamePlayers.length} jugadores para el juego ${req.params.id}`);
+      console.log('Detalles de jugadores:', gamePlayers);
       res.json(gamePlayers);
     } catch (error: any) {
       console.error('Error getting game players:', error);

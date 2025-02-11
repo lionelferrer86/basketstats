@@ -7,7 +7,7 @@ import { TeamStatsDialog } from "@/components/team-stats-dialog";
 import { EventList } from "@/components/event-list";
 import { Scoreboard } from "@/components/scoreboard";
 import { useTeamNames } from "@/contexts/TeamContext";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
 export default function GameView() {
@@ -16,7 +16,7 @@ export default function GameView() {
   const { teamNames, selectedTeams, setTeamNames, setSelectedTeams } = useTeamNames();
 
   // Obtener el juego actual
-  const { data: currentGame } = useQuery<Game>({
+  const { data: currentGame, isLoading: isLoadingGame } = useQuery<Game>({
     queryKey: ["/api/games", Number(id)],
     enabled: !!id,
   });
@@ -27,11 +27,12 @@ export default function GameView() {
   });
 
   // Obtener los jugadores del juego
-  const { data: gamePlayers = [] } = useQuery<GamePlayer[]>({
+  const { data: gamePlayers = [], isLoading: isLoadingPlayers } = useQuery<GamePlayer[]>({
     queryKey: ["/api/games", Number(id), "players"],
     enabled: !!id,
   });
 
+  console.log('Current Game:', currentGame); // Debugging
   console.log('Game Players:', gamePlayers); // Debugging
 
   useEffect(() => {
@@ -53,7 +54,7 @@ export default function GameView() {
     }
   }, [currentGame, teams, setTeamNames, setSelectedTeams]);
 
-  if (!currentGame || !gamePlayers) {
+  if (isLoadingGame || isLoadingPlayers || !currentGame) {
     return <div className="p-8 text-center">Cargando...</div>;
   }
 
@@ -92,7 +93,6 @@ export default function GameView() {
               <PlayerStats
                 players={homePlayers}
                 gameId={currentGame.id}
-                teamId={currentGame.homeTeamId}
               />
             </div>
 
@@ -102,7 +102,6 @@ export default function GameView() {
               <PlayerStats
                 players={awayPlayers}
                 gameId={currentGame.id}
-                teamId={currentGame.awayTeamId}
               />
             </div>
           </div>
