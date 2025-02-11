@@ -5,6 +5,7 @@ import { queryClient } from "@/lib/queryClient";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Team, Player } from "@shared/schema";
 import { Plus, Trash2, UserPlus } from "lucide-react";
 import { AddPlayerForm } from "@/components/add-player-form";
@@ -103,54 +104,58 @@ function PlayerManagementDialog({ team, onClose }: PlayerManagementDialogProps) 
 
   return (
     <Dialog open={true} onOpenChange={() => onClose()}>
-      <DialogContent className="sm:max-w-[600px]">
+      <DialogContent className="sm:max-w-[600px] h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Gestionar Jugadores - {team.name}</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {/* Lista de jugadores */}
-          <div className="space-y-2">
-            <h3 className="font-medium">Jugadores del Equipo</h3>
-            {teamPlayers.length === 0 ? (
-              <div className="text-center py-4 text-gray-500">
-                No hay jugadores en este equipo
-              </div>
-            ) : (
+        <div className="flex-1 flex flex-col min-h-0">
+          {/* Lista de jugadores con scroll */}
+          <ScrollArea className="flex-1 pr-4">
+            <div className="space-y-4">
               <div className="space-y-2">
-                {teamPlayers.map((player) => (
-                  <div
-                    key={player.id}
-                    className="flex items-center justify-between p-2 bg-gray-50 rounded-md hover:bg-gray-100"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">#{player.number}</span>
-                      <span>{player.name}</span>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setDeletePlayerConfirm(player)}
-                      className="h-8 w-8 p-0 bg-red-100 hover:bg-red-200 text-red-600"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                <h3 className="font-medium">Jugadores del Equipo</h3>
+                {teamPlayers.length === 0 ? (
+                  <div className="text-center py-4 text-gray-500">
+                    No hay jugadores en este equipo
                   </div>
-                ))}
+                ) : (
+                  <div className="space-y-2">
+                    {teamPlayers.map((player) => (
+                      <div
+                        key={player.id}
+                        className="flex items-center justify-between p-2 bg-gray-50 rounded-md hover:bg-gray-100"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">#{player.number}</span>
+                          <span>{player.name}</span>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDeletePlayerConfirm(player)}
+                          className="h-8 w-8 p-0 bg-red-100 hover:bg-red-200 text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          {/* Formulario para añadir jugador */}
-          <div className="border-t pt-4">
-            <h3 className="font-medium mb-4">Añadir Nuevo Jugador</h3>
-            <AddPlayerForm
-              currentTeam={team.id.toString()}
-              teamName={team.name}
-              teamColor={team.color}
-              onClose={() => {}}
-            />
-          </div>
+              {/* Formulario para añadir jugador */}
+              <div className="border-t pt-4">
+                <h3 className="font-medium mb-4">Añadir Nuevo Jugador</h3>
+                <AddPlayerForm
+                  currentTeam={team.id.toString()}
+                  teamName={team.name}
+                  teamColor={team.color}
+                  onClose={() => {}}
+                />
+              </div>
+            </div>
+          </ScrollArea>
         </div>
 
         {/* Diálogo de confirmación para eliminar jugador */}
