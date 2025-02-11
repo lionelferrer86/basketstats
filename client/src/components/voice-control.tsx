@@ -279,11 +279,19 @@ export function VoiceControl() {
           sampleSize: 16,
           echoCancellation: true,
           noiseSuppression: true,
+          autoGainControl: true
         }
       });
 
       setHasPermission(true);
       audioChunksRef.current = [];
+
+      // Create AudioContext for silence detection
+      const audioContext = new AudioContext();
+      const source = audioContext.createMediaStreamSource(stream);
+      const analyser = audioContext.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
 
       const mediaRecorder = new MediaRecorder(stream, {
         mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -295,6 +303,43 @@ export function VoiceControl() {
         mimeType: mediaRecorder.mimeType,
         state: mediaRecorder.state
       });
+
+      let silenceStart: number | null = null;
+      let recordingTimeout: NodeJS.Timeout;
+      const SILENCE_THRESHOLD = -50; // dB
+      const SILENCE_DURATION = 800; // ms
+
+      // Function to detect silence
+      const detectSilence = () => {
+        const dataArray = new Float32Array(analyser.frequencyBinCount);
+        analyser.getFloatTimeDomainData(dataArray);
+
+        // Calculate RMS value
+        let rms = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          rms += dataArray[i] * dataArray[i];
+        }
+        rms = Math.sqrt(rms / dataArray.length);
+
+        // Convert to dB
+        const db = 20 * Math.log10(rms);
+
+        if (db < SILENCE_THRESHOLD) {
+          if (!silenceStart) {
+            silenceStart = Date.now();
+          } else if (Date.now() - silenceStart > SILENCE_DURATION) {
+            console.log("Silencio detectado, deteniendo grabación");
+            stopRecording();
+            return;
+          }
+        } else {
+          silenceStart = null;
+        }
+
+        if (mediaRecorderRef.current?.state === "recording") {
+          requestAnimationFrame(detectSilence);
+        }
+      };
 
       mediaRecorder.ondataavailable = (event) => {
         console.log("Datos de audio disponibles:", event.data.size, "bytes");
@@ -309,7 +354,16 @@ export function VoiceControl() {
           type: mediaRecorder.mimeType
         });
         console.log("Blob de audio creado:", audioBlob.size, "bytes");
+
+        // Limpiar el timeout si existe
+        if (recordingTimeout) {
+          clearTimeout(recordingTimeout);
+        }
+
         await processAudioCommand(audioBlob);
+
+        // Cerrar el AudioContext
+        audioContext.close();
       };
 
       mediaRecorder.onerror = (event) => {
@@ -325,12 +379,16 @@ export function VoiceControl() {
       mediaRecorderRef.current.start();
       setIsRecording(true);
 
-      setTimeout(() => {
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
-          console.log("Deteniendo grabación automáticamente");
-          mediaRecorderRef.current.stop();
+      // Iniciar detección de silencio
+      requestAnimationFrame(detectSilence);
+
+      // Timeout de seguridad (2.5 segundos)
+      recordingTimeout = setTimeout(() => {
+        if (mediaRecorderRef.current?.state === "recording") {
+          console.log("Tiempo máximo alcanzado, deteniendo grabación");
+          stopRecording();
         }
-      }, 1500);
+      }, 2500);
 
       toast({
         title: "Control de voz activado",
