@@ -296,16 +296,16 @@ export class DatabaseStorage implements IStorage {
 
     // Si el juego está iniciando, copiar los jugadores actuales a game_players
     if (status === 'in_progress' && game.status === 'pending') {
+      console.log('Iniciando juego, copiando jugadores...');
       const allPlayers = await this.getPlayers();
-      const homeTeam = await this.getTeam(game.homeTeamId);
-      const awayTeam = await this.getTeam(game.awayTeamId);
+      console.log('Jugadores encontrados:', allPlayers.length);
 
-      if (!homeTeam || !awayTeam) {
-        throw new Error("No se encontraron los equipos del partido");
-      }
+      // Filtrar jugadores por equipo
+      const homePlayers = allPlayers.filter(p => Number(p.team) === game.homeTeamId);
+      const awayPlayers = allPlayers.filter(p => Number(p.team) === game.awayTeamId);
 
-      const homePlayers = allPlayers.filter(p => p.team === homeTeam.id.toString());
-      const awayPlayers = allPlayers.filter(p => p.team === awayTeam.id.toString());
+      console.log('Jugadores locales:', homePlayers.length);
+      console.log('Jugadores visitantes:', awayPlayers.length);
 
       // Crear game_players para todos los jugadores activos
       for (const player of [...homePlayers, ...awayPlayers]) {

@@ -84,23 +84,24 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
     enabled: !!gameId,
   });
 
+
   // Filter players by team
   const displayPlayers = (gameId ? gamePlayers : players).filter(p => {
     if (teamId) {
-      // En el contexto de un partido, comparamos con el equipo específico
-      return p.team === teamId.toString();
+      // Para game_players, comparamos el team como string
+      return Number(p.team) === teamId;
     }
-    // Fuera del contexto de un partido, mostramos los jugadores de ambos equipos seleccionados
-    return p.team === selectedTeams.home?.toString() || p.team === selectedTeams.away?.toString();
+    // Fuera del contexto de un partido
+    return Number(p.team) === selectedTeams.home || Number(p.team) === selectedTeams.away;
   });
 
   // Find active game based on selected teams or gameId
-  const activeGame = gameId 
+  const activeGame = gameId
     ? games.find(g => g.id === gameId)
-    : games.find(g => 
-        g.homeTeamId === selectedTeams.home &&
-        g.awayTeamId === selectedTeams.away
-      );
+    : games.find(g =>
+      g.homeTeamId === selectedTeams.home &&
+      g.awayTeamId === selectedTeams.away
+    );
 
   const isGameFinished = activeGame?.status === "finished";
 
