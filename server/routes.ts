@@ -153,7 +153,12 @@ export function registerRoutes(app: Express): Server {
     }
 
     try {
+      console.log("Recibido comando para interpretar:", command);
+      console.log("Nombres de equipos:", teamNames);
+
       const interpretation = await interpretVoiceCommand(command, teamNames);
+      console.log("Interpretación del comando:", interpretation);
+
       if (!interpretation) {
         res.status(400).json({ 
           message: "No se pudo interpretar el comando. Por favor intenta de otra manera." 
@@ -167,15 +172,20 @@ export function registerRoutes(app: Express): Server {
       }
 
       // Verificar si el jugador existe antes de procesar el comando
+      console.log("Buscando jugador:", interpretation.playerId, interpretation.team);
       const player = await storage.getPlayer(interpretation.playerId, interpretation.team);
+
       if (!player) {
         const teamMsg = interpretation.team ? ` del equipo ${interpretation.team === 'home' ? teamNames.home : teamNames.away}` : '';
+        console.log("Jugador no encontrado:", interpretation.playerId, teamMsg);
         res.status(404).json({ 
           message: `No existe el jugador número ${interpretation.playerId}${teamMsg}` 
         });
         return;
       }
 
+      console.log("Jugador encontrado:", player);
+      console.log("Enviando interpretación:", interpretation);
       res.json(interpretation);
     } catch (error: any) {
       console.error("Error en /api/interpret-command:", error);

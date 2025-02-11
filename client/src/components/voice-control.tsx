@@ -76,7 +76,7 @@ export function VoiceControl() {
       formData.append('file', audioBlob, 'audio.webm');
       formData.append('model', 'whisper-1');
 
-      console.log("Enviando audio a OpenAI...");
+      console.log("Enviando audio a OpenAI para transcripción...");
       // Enviar el audio a OpenAI para transcripción
       const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
         method: 'POST',
@@ -88,6 +88,7 @@ export function VoiceControl() {
 
       if (!response.ok) {
         const error = await response.json();
+        console.error("Error en la transcripción:", error);
         throw new Error(`Error de OpenAI: ${error.error?.message || 'Error al transcribir el audio'}`);
       }
 
@@ -99,7 +100,7 @@ export function VoiceControl() {
       }
 
       // Interpretar el comando transcrito
-      console.log("Enviando comando a interpretación:", transcription.text);
+      console.log("Enviando comando para interpretación:", transcription.text);
       const interpretResponse = await fetch("/api/interpret-command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -111,18 +112,28 @@ export function VoiceControl() {
 
       if (!interpretResponse.ok) {
         const error = await interpretResponse.json();
+        console.error("Error en la interpretación:", error);
         throw new Error(error.message);
       }
 
       const interpretation = await interpretResponse.json();
       console.log("Interpretación recibida:", interpretation);
 
-      if (interpretation) {
-        console.log("Ejecutando addEvent.mutate con:", interpretation);
-        await addEvent.mutateAsync(interpretation);
-      } else {
+      if (!interpretation) {
         throw new Error("No se pudo interpretar el comando de voz");
       }
+
+      if (!interpretation.playerId || !interpretation.team) {
+        throw new Error("La interpretación no contiene la información necesaria del jugador");
+      }
+
+      console.log("Ejecutando addEvent.mutate con:", interpretation);
+      await addEvent.mutateAsync(interpretation);
+
+      toast({ 
+        title: "Comando procesado correctamente",
+        description: `Se registró la acción para el jugador ${interpretation.playerId}`
+      });
     } catch (error: any) {
       console.error("Error procesando el comando de voz:", error);
       toast({
