@@ -5,7 +5,7 @@ import { insertPlayerSchema, insertEventSchema, insertTeamSchema, insertGameSche
 import OpenAI from "openai";
 
 const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
+  apiKey: process.env.OPENAI_API_KEY?.trim(),
 });
 
 async function interpretVoiceCommand(command: string, teamNames: { home: string; away: string }) {
