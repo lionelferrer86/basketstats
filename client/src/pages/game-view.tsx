@@ -57,12 +57,12 @@ export default function GameView() {
 
   // Filter players based on team IDs and ensure they have required data
   const homePlayers = gamePlayers
-    .filter(p => p.team === currentGame.homeTeamId.toString())
+    .filter(p => Number(p.team) === currentGame.homeTeamId)
     .filter(p => p.name && p.number)
     .sort((a, b) => a.number - b.number);
 
   const awayPlayers = gamePlayers
-    .filter(p => p.team === currentGame.awayTeamId.toString())
+    .filter(p => Number(p.team) === currentGame.awayTeamId)
     .filter(p => p.name && p.number)
     .sort((a, b) => a.number - b.number);
 
