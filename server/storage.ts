@@ -306,7 +306,6 @@ export class DatabaseStorage implements IStorage {
       const allPlayers = await this.getPlayers();
       console.log('Jugadores encontrados:', allPlayers.length);
 
-
       const homePlayers = allPlayers.filter(p => p.team === game.homeTeamId);
       const awayPlayers = allPlayers.filter(p => p.team === game.awayTeamId);
 
