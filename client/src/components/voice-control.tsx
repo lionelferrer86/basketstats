@@ -25,7 +25,7 @@ export function VoiceControl() {
     g =>
       g.homeTeamId === selectedTeams.home &&
       g.awayTeamId === selectedTeams.away &&
-      g.status !== "finished"
+      g.status === "in_progress" // Solo juegos en progreso, no pendientes ni finalizados
   );
 
   const { data: players = [] } = useQuery<Player[]>({
@@ -307,7 +307,7 @@ export function VoiceControl() {
 
       <div className="p-3 text-sm text-gray-500">
         {!activeGame ? (
-          "Selecciona un juego activo para usar el control de voz"
+          "Selecciona un juego en progreso para usar el control de voz"
         ) : isRecording ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between">

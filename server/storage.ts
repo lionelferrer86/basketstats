@@ -1,11 +1,12 @@
 import { db } from "./db";
 import { eq, and, or, isNull } from "drizzle-orm";
 import { 
-  teams, players, gameEvents, games,
+  teams, players, gameEvents, games, playerGameStats,
   type Team, type InsertTeam,
   type Player, type InsertPlayer,
   type GameEvent, type InsertEvent,
-  type Game, type InsertGame
+  type Game, type InsertGame,
+  type PlayerGameStats
 } from "@shared/schema";
 
 export interface IStorage {
@@ -85,7 +86,9 @@ export class DatabaseStorage implements IStorage {
         threePointShots: 0,
         rebounds: 0,
         assists: 0,
-        fouls: 0
+        fouls: 0,
+        isDeleted: false,
+        gameId: null
       })
       .returning();
     return newPlayer;
@@ -286,7 +289,7 @@ export class DatabaseStorage implements IStorage {
     const game = await this.getGame(gameId);
     if (!game) throw new Error(`Juego ${gameId} no encontrado`);
 
-    // Obtener los jugadores de ambos equipos que no estén en otro juego
+    // Obtener los jugadores activos (no eliminados) de ambos equipos que no estén en otro juego
     const availablePlayers = await db
       .select()
       .from(players)
@@ -295,7 +298,8 @@ export class DatabaseStorage implements IStorage {
           eq(players.team, game.homeTeamId.toString()),
           eq(players.team, game.awayTeamId.toString())
         ),
-        isNull(players.gameId)
+        isNull(players.gameId),
+        eq(players.isDeleted, false)
       ));
 
     // Asignar el gameId a todos los jugadores disponibles
@@ -330,13 +334,36 @@ export class DatabaseStorage implements IStorage {
     const game = await this.getGame(gameId);
     if (!game) throw new Error(`Juego ${gameId} no encontrado`);
 
-    // Si el juego está iniciando, asignar el gameId a los jugadores
+    // Si el juego está iniciando, asignar el gameId a los jugadores activos
     if (status === 'in_progress' && game.status === 'pending') {
       await this.initializeGamePlayers(gameId);
     }
 
-    // Si el juego está terminando, limpiar el gameId de los jugadores
+    // Si el juego está terminando, guardar las estadísticas históricas
     if (status === 'finished') {
+      const gamePlayers = await db
+        .select()
+        .from(players)
+        .where(eq(players.gameId, gameId));
+
+      // Guardar estadísticas históricas para cada jugador
+      for (const player of gamePlayers) {
+        await db.insert(playerGameStats).values({
+          playerId: player.id,
+          gameId: gameId,
+          playerName: player.name,
+          playerNumber: player.number,
+          teamId: player.team,
+          points: player.points,
+          twoPointShots: player.twoPointShots,
+          threePointShots: player.threePointShots,
+          rebounds: player.rebounds,
+          assists: player.assists,
+          fouls: player.fouls
+        });
+      }
+
+      // Limpiar el gameId de los jugadores
       await db
         .update(players)
         .set({ gameId: null })
@@ -374,12 +401,14 @@ export class DatabaseStorage implements IStorage {
       }
     }
 
-    const [deletedPlayer] = await db
-      .delete(players)
+    // En lugar de eliminar el jugador, lo marcamos como eliminado
+    const [updatedPlayer] = await db
+      .update(players)
+      .set({ isDeleted: true })
       .where(eq(players.id, id))
       .returning();
 
-    if (!deletedPlayer) {
+    if (!updatedPlayer) {
       throw new Error(`Jugador ${id} no encontrado`);
     }
   }
@@ -419,13 +448,38 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getGamePlayers(gameId: number): Promise<Player[]> {
-    // Obtener todos los jugadores que están asignados a este juego
-    const result = await db
+    // Si el juego está finalizado, obtener las estadísticas históricas
+    const game = await this.getGame(gameId);
+    if (!game) return [];
+
+    if (game.status === 'finished') {
+      const stats = await db
+        .select()
+        .from(playerGameStats)
+        .where(eq(playerGameStats.gameId, gameId));
+
+      // Convertir las estadísticas históricas al formato de Player
+      return stats.map(stat => ({
+        id: stat.playerId,
+        name: stat.playerName,
+        number: stat.playerNumber,
+        team: stat.teamId,
+        gameId: stat.gameId,
+        points: stat.points,
+        twoPointShots: stat.twoPointShots,
+        threePointShots: stat.threePointShots,
+        rebounds: stat.rebounds,
+        assists: stat.assists,
+        fouls: stat.fouls,
+        isDeleted: true // Como viene del historial, asumimos que podría estar eliminado
+      }));
+    }
+
+    // Para juegos activos o pendientes, obtener jugadores actuales
+    return await db
       .select()
       .from(players)
       .where(eq(players.gameId, gameId));
-
-    return result;
   }
 
   async getTeam(id: number): Promise<Team | undefined> {
