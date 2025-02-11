@@ -11,9 +11,9 @@ import AudioRecorder from 'audio-recorder-polyfill';
 // Configurar el polyfill para navegadores que no soporten MediaRecorder
 window.MediaRecorder = AudioRecorder;
 
-const SILENCE_THRESHOLD = -35; // dB (menos restrictivo)
-const SILENCE_DURATION = 500; // ms (más rápido)
-const MIN_RECORDING_DURATION = 200; // ms (grabaciones muy cortas)
+const SILENCE_THRESHOLD = -30; // dB (aún menos restrictivo)
+const SILENCE_DURATION = 300; // ms (mucho más rápido)
+const MIN_RECORDING_DURATION = 100; // ms (grabaciones ultra cortas)
 
 export function VoiceControl() {
   const [isRecording, setIsRecording] = useState(false);
@@ -92,39 +92,45 @@ export function VoiceControl() {
   });
 
   const simulateButtonClick = (playerId: number, team: string, action: string) => {
-    // Encontrar el botón correspondiente y simultar el click
+    // Encontrar el botón correspondiente y simular el click
     const playerCard = document.querySelector(`[data-player-id="${playerId}"][data-team="${team}"]`);
     if (!playerCard) {
       throw new Error(`No se encontró el jugador ${playerId}`);
     }
 
-    let buttonText = '';
+    let buttonSelector = '';
     switch (action) {
       case "Anotación de 3 puntos":
-        buttonText = '+3';
+        buttonSelector = 'button:first-of-type'; // Primer botón (+3)
         break;
       case "Anotación de 2 puntos":
-        buttonText = '+2';
+        buttonSelector = 'button:nth-of-type(2)'; // Segundo botón (+2)
         break;
       case "Capturó un rebote":
-        buttonText = 'REB';
+        buttonSelector = 'button:nth-of-type(3)'; // Tercer botón (REB)
         break;
       case "Dio una asistencia":
-        buttonText = 'AST';
+        buttonSelector = 'button:nth-of-type(4)'; // Cuarto botón (AST)
         break;
       case "falta":
-        buttonText = 'FALTA';
+        buttonSelector = 'button:last-of-type'; // Último botón (FALTA)
         break;
       default:
         throw new Error('Acción no reconocida');
     }
 
-    const button = playerCard.querySelector(`button:contains('${buttonText}')`);
+    const button = playerCard.querySelector(buttonSelector) as HTMLButtonElement;
     if (!button) {
       throw new Error(`No se encontró el botón para la acción ${action}`);
     }
 
-    button.click();
+    // Disparar evento de click nativo
+    const clickEvent = new MouseEvent('click', {
+      view: window,
+      bubbles: true,
+      cancelable: true
+    });
+    button.dispatchEvent(clickEvent);
   };
 
   const processAudioCommand = async (audioBlob: Blob) => {
@@ -132,6 +138,8 @@ export function VoiceControl() {
       const formData = new FormData();
       formData.append('file', audioBlob, 'audio.webm');
       formData.append('model', 'whisper-1');
+      formData.append('language', 'es'); // Forzar español para mejor reconocimiento
+      formData.append('response_format', 'json');
 
       console.log("Enviando audio a OpenAI para transcripción...");
       const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
