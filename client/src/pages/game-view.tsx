@@ -54,6 +54,8 @@ export default function GameView() {
     return <div className="p-8 text-center">Cargando...</div>;
   }
 
+  console.log('Game Players:', gamePlayers); // Debug log
+
   return (
     <div className="min-h-screen bg-[#F4F4F4] pb-8">
       <div className="container mx-auto px-4 py-8">

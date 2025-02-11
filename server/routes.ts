@@ -289,8 +289,10 @@ export function registerRoutes(app: Express): Server {
   app.get("/api/games/:id/players", async (req, res) => {
     try {
       const gamePlayers = await storage.getGamePlayers(parseInt(req.params.id));
+      console.log(`Retrieved ${gamePlayers.length} players for game ${req.params.id}`);
       res.json(gamePlayers);
     } catch (error: any) {
+      console.error('Error getting game players:', error);
       res.status(500).json({ 
         message: error.message || "Error al obtener los jugadores del partido" 
       });
