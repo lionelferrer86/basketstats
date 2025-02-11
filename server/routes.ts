@@ -37,7 +37,7 @@ async function interpretVoiceCommand(command: string, teamNames: { home: string;
             * "home" (equipo local): "${teamNames.home}", "local", "locales", "casa"
             * "away" (equipo visitante): "${teamNames.away}", "visitante", "visitantes"
           - Si no se menciona explícitamente el equipo, NO asumas uno por defecto
-          - Si no puedes identificar claramente la acción o el jugador, responde null
+          - Si no puedes identificar claramente la acción o el jugador, devuelve null
 
           EJEMPLOS:
           "tres puntos para el 22 de ${teamNames.home}" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
@@ -56,6 +56,11 @@ async function interpretVoiceCommand(command: string, teamNames: { home: string;
       ],
       response_format: { type: "json_object" }
     });
+
+    if (!response.choices[0].message.content) {
+      console.error("OpenAI returned empty content");
+      return null;
+    }
 
     const result = JSON.parse(response.choices[0].message.content);
     console.log("OpenAI interpretó:", result);

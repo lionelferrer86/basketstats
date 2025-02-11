@@ -2,9 +2,11 @@ import OpenAI from "openai";
 
 interface CommandResult {
   playerId: number;
+  team: string;
   eventType: string;
   points?: number;
   rebounds?: number;
+  assists?: number;
 }
 
 const openai = new OpenAI({
@@ -20,12 +22,14 @@ export async function interpretVoiceCommand(command: string): Promise<CommandRes
         {
           role: "system",
           content: `Eres un asistente especializado en interpretar comandos de voz para un juego de baloncesto.
-          Debes extraer: el número del jugador, y la acción (puntos o rebotes).
+          Debes extraer: el número del jugador, el equipo y la acción (puntos, rebotes, asistencias o faltas).
           Responde con un JSON que incluya:
           - playerId: número del jugador
+          - team: equipo del jugador (home/away)
           - eventType: descripción de la acción
           - points: número de puntos (si es una anotación)
           - rebounds: número de rebotes (si es un rebote)
+          - assists: número de asistencias (si es una asistencia)
 
           Solo responde con el JSON, sin texto adicional.
           Si no puedes interpretar el comando, responde null.`
@@ -38,8 +42,13 @@ export async function interpretVoiceCommand(command: string): Promise<CommandRes
       response_format: { type: "json_object" }
     });
 
+    if (!response.choices[0].message.content) {
+      console.error("OpenAI returned empty content");
+      return null;
+    }
+
     const result = JSON.parse(response.choices[0].message.content);
-    return result;
+    return result as CommandResult;
   } catch (error) {
     console.error("Error interpretando comando:", error);
     return null;
