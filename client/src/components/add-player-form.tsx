@@ -6,7 +6,7 @@ import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 
 interface AddPlayerFormProps {
-  currentTeam: number; // Cambiado a number
+  currentTeam: number;
   teamName: string;
   teamColor: string;
   onClose?: () => void;
@@ -18,7 +18,7 @@ export function AddPlayerForm({ currentTeam, teamName, teamColor, onClose }: Add
   const { toast } = useToast();
 
   const addPlayer = useMutation({
-    mutationFn: async (player: { name: string; number: number; team: number }) => {
+    mutationFn: async (player: { name: string; number: number; team: string }) => {
       const res = await fetch("/api/players", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -58,7 +58,7 @@ export function AddPlayerForm({ currentTeam, teamName, teamColor, onClose }: Add
     addPlayer.mutate({
       name,
       number: parseInt(number),
-      team: currentTeam // Ya es un número
+      team: currentTeam.toString() 
     });
   };
 
