@@ -1,0 +1,132 @@
+import { useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import type { Team } from "@shared/schema";
+import { useLocation } from "wouter";
+
+export function CreateGameForm() {
+  const [homeTeamId, setHomeTeamId] = useState<string>("");
+  const [awayTeamId, setAwayTeamId] = useState<string>("");
+  const { toast } = useToast();
+  const [, navigate] = useLocation();
+
+  const { data: teams = [] } = useQuery<Team[]>({
+    queryKey: ["/api/teams"],
+  });
+
+  const createGame = useMutation({
+    mutationFn: async (data: { homeTeamId: number; awayTeamId: number }) => {
+      const res = await fetch("/api/games", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...data,
+          status: "in_progress",
+          homeScore: 0,
+          awayScore: 0
+        }),
+      });
+
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: (game) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games"] });
+      toast({ title: "Partido creado correctamente" });
+      navigate(`/game/${game.id}`);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al crear el partido",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!homeTeamId || !awayTeamId) {
+      toast({
+        title: "Selecciona ambos equipos",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (homeTeamId === awayTeamId) {
+      toast({
+        title: "Selecciona equipos diferentes",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    createGame.mutate({
+      homeTeamId: parseInt(homeTeamId),
+      awayTeamId: parseInt(awayTeamId),
+    });
+  };
+
+  return (
+    <Card className="p-6">
+      <h2 className="text-2xl font-bold mb-6">Crear Nuevo Partido</h2>
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Equipo Local</label>
+            <Select value={homeTeamId} onValueChange={setHomeTeamId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Selecciona el equipo local" />
+              </SelectTrigger>
+              <SelectContent>
+                {teams.map((team) => (
+                  <SelectItem key={team.id} value={team.id.toString()}>
+                    {team.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Equipo Visitante</label>
+            <Select value={awayTeamId} onValueChange={setAwayTeamId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Selecciona el equipo visitante" />
+              </SelectTrigger>
+              <SelectContent>
+                {teams.map((team) => (
+                  <SelectItem key={team.id} value={team.id.toString()}>
+                    {team.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <Button 
+          type="submit" 
+          className="w-full"
+          disabled={createGame.isPending}
+        >
+          Comenzar Partido
+        </Button>
+      </form>
+    </Card>
+  );
+}
