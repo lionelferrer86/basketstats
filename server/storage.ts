@@ -298,6 +298,8 @@ export class DatabaseStorage implements IStorage {
     // Si el juego está iniciando, copiar los jugadores actuales a game_players
     if (status === 'in_progress' && game.status === 'pending') {
       console.log('Iniciando juego, copiando jugadores...');
+
+      // Obtener todos los jugadores activos
       const allPlayers = await this.getPlayers();
       console.log('Jugadores encontrados:', allPlayers.length);
 
@@ -305,12 +307,17 @@ export class DatabaseStorage implements IStorage {
       const homePlayers = allPlayers.filter(p => p.team === game.homeTeamId.toString());
       const awayPlayers = allPlayers.filter(p => p.team === game.awayTeamId.toString());
 
-      console.log('Jugadores locales:', homePlayers.length, 'para equipo:', game.homeTeamId);
-      console.log('Jugadores visitantes:', awayPlayers.length, 'para equipo:', game.awayTeamId);
+      console.log(`Jugadores locales (${game.homeTeamId}):`, homePlayers.length);
+      console.log(`Jugadores visitantes (${game.awayTeamId}):`, awayPlayers.length);
 
       // Crear game_players para todos los jugadores activos
-      for (const player of [...homePlayers, ...awayPlayers]) {
-        console.log('Copiando jugador:', player.name, 'del equipo:', player.team);
+      const allGamePlayers = [...homePlayers, ...awayPlayers];
+      console.log('Total jugadores a copiar:', allGamePlayers.length);
+
+      for (const player of allGamePlayers) {
+        console.log(`Procesando jugador ${player.name} (ID: ${player.id}) del equipo ${player.team}`);
+
+        // Verificar si ya existe un game_player para este jugador
         const [existingGamePlayer] = await db
           .select()
           .from(gamePlayers)
@@ -320,6 +327,7 @@ export class DatabaseStorage implements IStorage {
           ));
 
         if (!existingGamePlayer) {
+          console.log(`Creando game_player para ${player.name}`);
           await db
             .insert(gamePlayers)
             .values({
@@ -335,6 +343,8 @@ export class DatabaseStorage implements IStorage {
               assists: 0,
               fouls: 0
             });
+        } else {
+          console.log(`Game player ya existe para ${player.name}`);
         }
       }
     }

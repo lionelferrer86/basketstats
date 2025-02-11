@@ -80,12 +80,28 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
 
   // Filter players by team
   const teamPlayers = players.filter(player => {
-    if (!player || !teamId) return false;
-    console.log('Checking player:', player.name, 'team:', player.team, 'against teamId:', teamId);
+    if (!player || !teamId) {
+      console.log('Skipping player due to null check:', { player, teamId });
+      return false;
+    }
+
+    console.log('Evaluando jugador:', {
+      nombre: player.name,
+      numero: player.number,
+      equipoJugador: player.team,
+      equipoEsperado: teamId.toString(),
+      coincide: player.team === teamId.toString()
+    });
+
     return player.team === teamId.toString();
   });
 
-  console.log('Team players for team', teamId, ':', teamPlayers);
+  console.log('Resumen de jugadores:', {
+    totalJugadores: players.length,
+    jugadoresFiltrados: teamPlayers.length,
+    idEquipo: teamId,
+    tipoIdEquipo: typeof teamId
+  });
 
   // Find active game based on gameId or selected teams
   const activeGame = gameId
