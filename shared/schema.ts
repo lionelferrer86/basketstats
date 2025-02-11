@@ -13,7 +13,7 @@ export const players = pgTable("players", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   number: integer("number").notNull(),
-  team: integer("team").notNull(),
+  team: text("team").notNull(), 
   gameId: integer("game_id"),
   points: integer("points").default(0).notNull(),
   twoPointShots: integer("two_point_shots").default(0).notNull(),
@@ -29,7 +29,7 @@ export const games = pgTable("games", {
   awayTeamId: integer("away_team_id").notNull(),
   homeScore: integer("home_score").default(0).notNull(),
   awayScore: integer("away_score").default(0).notNull(),
-  status: text("status").notNull(), // "pending", "in_progress", "finished"
+  status: text("status").notNull(), 
   startTime: timestamp("start_time"),
   endTime: timestamp("end_time"),
   createdAt: timestamp("created_at").defaultNow().notNull()
