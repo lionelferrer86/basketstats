@@ -10,6 +10,7 @@ import type { Game } from "@shared/schema";
 export function VoiceControl() {
   const [isListening, setIsListening] = useState(false);
   const [recognition, setRecognition] = useState<any>(null);
+  const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const { toast } = useToast();
   const { teamNames, selectedTeams } = useTeamNames();
 
@@ -90,11 +91,35 @@ export function VoiceControl() {
     }
   });
 
+  // Verificar permisos del micrófono
+  const checkMicrophonePermission = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(track => track.stop());
+      setHasPermission(true);
+      return true;
+    } catch (error) {
+      console.error("Error al verificar permisos del micrófono:", error);
+      setHasPermission(false);
+      return false;
+    }
+  };
+
   useEffect(() => {
     if (typeof window !== "undefined") {
-      try {
-        // Verificar si el navegador soporta reconocimiento de voz
-        if ("webkitSpeechRecognition" in window) {
+      const setupRecognition = async () => {
+        try {
+          // Verificar si el navegador soporta reconocimiento de voz
+          if (!("webkitSpeechRecognition" in window)) {
+            throw new Error("Tu navegador no soporta el reconocimiento de voz");
+          }
+
+          // Verificar permisos del micrófono
+          const hasPermission = await checkMicrophonePermission();
+          if (!hasPermission) {
+            throw new Error("No se otorgaron permisos para el micrófono");
+          }
+
           const SpeechRecognition = (window as any).webkitSpeechRecognition;
           const recognition = new SpeechRecognition();
 
@@ -108,6 +133,7 @@ export function VoiceControl() {
           };
 
           recognition.onresult = (event: any) => {
+            console.log("Resultado recibido:", event);
             const results = Array.from(event.results);
             if (results.length > 0) {
               const lastResult = results[results.length - 1];
@@ -126,10 +152,21 @@ export function VoiceControl() {
             console.error("Error en reconocimiento:", event);
             let errorMessage = "Hubo un problema al capturar el audio";
 
-            if (event.error === 'not-allowed') {
-              errorMessage = "No se otorgaron permisos para el micrófono";
-            } else if (event.error === 'no-speech') {
-              errorMessage = "No se detectó ningún comando de voz";
+            switch (event.error) {
+              case 'not-allowed':
+                errorMessage = "No se otorgaron permisos para el micrófono";
+                break;
+              case 'no-speech':
+                errorMessage = "No se detectó ningún comando de voz";
+                break;
+              case 'audio-capture':
+                errorMessage = "No se pudo acceder al micrófono";
+                break;
+              case 'network':
+                errorMessage = "Error de red al procesar el audio";
+                break;
+              default:
+                errorMessage = `Error: ${event.error}`;
             }
 
             toast({
@@ -146,22 +183,18 @@ export function VoiceControl() {
           };
 
           setRecognition(recognition);
-        } else {
-          console.error("El navegador no soporta reconocimiento de voz");
+        } catch (error: any) {
+          console.error("Error al inicializar el reconocimiento de voz:", error);
           toast({
-            title: "Navegador no compatible",
-            description: "Tu navegador no soporta el reconocimiento de voz",
+            title: "Error de inicialización",
+            description: error.message || "No se pudo inicializar el reconocimiento de voz",
             variant: "destructive"
           });
+          setIsListening(false);
         }
-      } catch (error) {
-        console.error("Error al inicializar el reconocimiento de voz:", error);
-        toast({
-          title: "Error de inicialización",
-          description: "No se pudo inicializar el reconocimiento de voz",
-          variant: "destructive"
-        });
-      }
+      };
+
+      setupRecognition();
     }
 
     return () => {
@@ -171,10 +204,11 @@ export function VoiceControl() {
     };
   }, []);
 
-  const toggleListening = () => {
+  const toggleListening = async () => {
     if (!recognition) {
       toast({
-        title: "El reconocimiento de voz no está soportado en este navegador",
+        title: "El reconocimiento de voz no está disponible",
+        description: "Tu navegador no soporta esta funcionalidad o no se ha podido inicializar",
         variant: "destructive"
       });
       return;
@@ -194,17 +228,23 @@ export function VoiceControl() {
         recognition.stop();
         toast({ title: "Control de voz desactivado" });
       } else {
+        // Verificar permisos antes de iniciar
+        const hasPermission = await checkMicrophonePermission();
+        if (!hasPermission) {
+          throw new Error("No se otorgaron permisos para el micrófono");
+        }
+
         recognition.start();
         toast({ 
           title: "Control de voz activado",
           description: `Puedes decir:\n- 'tres puntos para el 22 de ${teamNames.home}'\n- 'el 5 de ${teamNames.away} hace una canasta'\n- 'rebote para el 22 de ${teamNames.home}'`
         });
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error al toggle reconocimiento:", error);
       toast({
         title: "Error al activar/desactivar el reconocimiento",
-        description: "Hubo un problema con el control de voz",
+        description: error.message || "Hubo un problema con el control de voz",
         variant: "destructive"
       });
       setIsListening(false);
