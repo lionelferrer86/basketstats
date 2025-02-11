@@ -72,7 +72,11 @@ export default function GameView() {
       homeTeamId: currentGame.homeTeamId,
       awayTeamId: currentGame.awayTeamId,
       teams,
-      availableTeams: teams.map(t => ({ id: t.id, name: t.name }))
+      teamsFound: {
+        homeTeam: teams.find(t => t.id === currentGame.homeTeamId),
+        awayTeam: teams.find(t => t.id === currentGame.awayTeamId),
+      },
+      teamIds: teams.map(t => t.id)
     });
     return <div className="p-8 text-center">Error: No se encontraron los equipos</div>;
   }
