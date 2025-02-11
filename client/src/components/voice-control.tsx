@@ -147,6 +147,13 @@ export function VoiceControl() {
         throw new Error("La interpretación no contiene toda la información necesaria");
       }
 
+      // Verificar si el jugador existe antes de procesar el comando
+      const verifyPlayerResponse = await fetch(`/api/players/${interpretation.playerId}`);
+      if (!verifyPlayerResponse.ok) {
+        throw new Error(`No se encontró el jugador número ${interpretation.playerId}`);
+      }
+      const player = await verifyPlayerResponse.json();
+
       // Emular la misma estructura que usan los botones
       await addEvent.mutateAsync({
         player: {
@@ -161,7 +168,7 @@ export function VoiceControl() {
 
       toast({ 
         title: "Comando procesado correctamente",
-        description: `Se registró la acción para el jugador ${interpretation.playerId}`
+        description: `Se registró la acción para el jugador ${player.name}`
       });
     } catch (error: any) {
       console.error("Error procesando el comando de voz:", error);

@@ -5,84 +5,136 @@ import { insertPlayerSchema, insertEventSchema, insertTeamSchema, insertGameSche
 import OpenAI from "openai";
 
 const openai = new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY
-  });
+  apiKey: process.env.OPENAI_API_KEY
+});
 
-  async function interpretVoiceCommand(command: string, teamNames: { home: string; away: string }) {
-    try {
-      const response = await openai.chat.completions.create({
-        model: "gpt-3.5-turbo-0125",
-        messages: [
+async function interpretVoiceCommand(command: string, teamNames: { home: string; away: string }) {
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-3.5-turbo-0125",
+      messages: [
+        {
+          role: "system",
+          content: `Eres un asistente especializado en interpretar comandos de voz para registrar eventos de un juego de baloncesto.
+
+          IMPORTANTE: Debes generar exactamente los mismos tipos de eventos que se usan en los botones de la aplicación.
+
+          TIPOS DE EVENTOS:
+          1. Anotación de 3 puntos:
+             eventType: "Anotación de 3 puntos"
+             points: 3
+
+          2. Anotación de 2 puntos:
+             eventType: "Anotación de 2 puntos"
+             points: 2
+
+          3. Rebote:
+             eventType: "Capturó un rebote"
+             rebounds: 1
+
+          4. Asistencia:
+             eventType: "Dio una asistencia"
+             assists: 1
+
+          5. Falta:
+             eventType: "falta"
+
+          REGLAS DE INTERPRETACIÓN:
+
+          A. Anotaciones:
+             - Si dice "triple", "tres", "3 puntos" → eventType: "Anotación de 3 puntos", points: 3
+             - Si dice "doble", "dos", "2 puntos", "canasta" → eventType: "Anotación de 2 puntos", points: 2
+             - Si solo dice "punto" o "puntos" sin especificar → eventType: "Anotación de 2 puntos", points: 2
+
+          B. Rebotes:
+             - Si dice "rebote" → eventType: "Capturó un rebote", rebounds: 1
+
+          C. Asistencias:
+             - Si dice "asistencia" → eventType: "Dio una asistencia", assists: 1
+
+          D. Faltas:
+             - Si dice "falta" → eventType: "falta"
+
+          E. Identificación del jugador (siempre extraer como número):
+             - "número X"
+             - "jugador X"
+             - "el X"
+             - "#X"
+             - o solo el número "X"
+
+          F. Identificación del equipo:
+             - Para home: "${teamNames.home}", "local", "locales", "casa" → team: "home"
+             - Para away: "${teamNames.away}", "visitante", "visitantes" → team: "away"
+
+          ESTRUCTURA JSON REQUERIDA:
           {
-            role: "system",
-            content: `Eres un asistente especializado en interpretar comandos de voz para un juego de baloncesto.
-
-            TAREA:
-            Analiza el comando y extrae:
-            1. El número del jugador
-            2. El equipo del jugador (home/away)
-            3. El tipo de acción y sus valores
-
-            REGLAS:
-            - Para puntos:
-              * Si menciona "canasta", "anotación", "punto", "puntos" o similares
-              * eventType debe ser "Anotación de X puntos" donde X es 2 o 3
-              * Incluir "points" con el valor numérico (2 o 3)
-
-            - Para rebotes:
-              * Si dice "rebote", "atrapó", "capturó" o similar
-              * eventType debe ser "Capturó un rebote"
-              * Incluir "rebounds": 1
-
-            - Para asistencias:
-              * Si dice "asistencia", "pase", "asiste" o similar
-              * eventType debe ser "Dio una asistencia"
-              * Incluir "assists": 1
-
-            - Para faltas:
-              * Si dice "falta", "foul" o similar
-              * eventType debe ser "falta"
-              * No requiere valor adicional
-
-            - El número del jugador puede aparecer como "número X", "el X", "#X", "jugador X" o solo "X"
-            - El equipo debe ser reconocido con las siguientes palabras clave:
-              * "home": "${teamNames.home}", "local", "locales", "casa"
-              * "away": "${teamNames.away}", "visitante", "visitantes"
-            - Si no puedes identificar claramente la acción o el jugador, devuelve null
-
-            EJEMPLOS:
-            "tres puntos para el jugador 10" -> { "playerId": 10, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
-            "rebote para el número 21" -> { "playerId": 21, "team": "home", "eventType": "Capturó un rebote", "rebounds": 1 }
-            "canasta del 15" -> { "playerId": 15, "team": "home", "eventType": "Anotación de 2 puntos", "points": 2 }
-            "asistencia del jugador 11" -> { "playerId": 11, "team": "home", "eventType": "Dio una asistencia", "assists": 1 }
-            "falta del 22" -> { "playerId": 22, "team": "home", "eventType": "falta" }
-
-            Responde SOLO con el JSON, sin texto adicional.`
-          },
-          {
-            role: "user",
-            content: command
+            "playerId": número del jugador (requerido),
+            "team": "home" o "away" (requerido),
+            "eventType": uno de los tipos exactos mencionados arriba (requerido),
+            "points": número (solo para anotaciones),
+            "rebounds": número (solo para rebotes),
+            "assists": número (solo para asistencias)
           }
-        ],
-        response_format: { type: "json_object" }
-      });
 
-      if (!response.choices[0].message.content) {
-        console.error("OpenAI returned empty content");
-        return null;
-      }
+          EJEMPLOS:
+          Input: "triple para el 10"
+          Output: {
+            "playerId": 10,
+            "team": "home",
+            "eventType": "Anotación de 3 puntos",
+            "points": 3
+          }
 
-      const result = JSON.parse(response.choices[0].message.content);
-      console.log("OpenAI interpretó:", result);
-      return result;
-    } catch (error: any) {
-      console.error("Error interpretando comando:", error.message);
-      if (error.status === 429) {
-        throw new Error("Límite de API excedido. Por favor intenta más tarde.");
-      }
-      throw new Error("Error al procesar el comando: " + error.message);
+          Input: "rebote del jugador 21"
+          Output: {
+            "playerId": 21,
+            "team": "home",
+            "eventType": "Capturó un rebote",
+            "rebounds": 1
+          }
+
+          Input: "asistencia del número 15"
+          Output: {
+            "playerId": 15,
+            "team": "home",
+            "eventType": "Dio una asistencia",
+            "assists": 1
+          }
+
+          Input: "falta para el 22"
+          Output: {
+            "playerId": 22,
+            "team": "home",
+            "eventType": "falta"
+          }
+
+          Si no puedes interpretar claramente el comando, devuelve null.
+          Responde SOLO con el JSON, sin texto adicional.`
+        },
+        {
+          role: "user",
+          content: command
+        }
+      ],
+      response_format: { type: "json_object" }
+    });
+
+    if (!response.choices[0].message.content) {
+      console.error("OpenAI returned empty content");
+      return null;
     }
+
+    const result = JSON.parse(response.choices[0].message.content);
+    console.log("OpenAI interpretó:", result);
+    return result;
+  } catch (error: any) {
+    console.error("Error interpretando comando:", error);
+    if (error.status === 429) {
+      throw new Error("Límite de API excedido. Por favor intenta más tarde.");
+    }
+    throw new Error("Error al procesar el comando: " + error.message);
   }
+}
 
 export function registerRoutes(app: Express): Server {
   app.get("/api/players", async (_req, res) => {
