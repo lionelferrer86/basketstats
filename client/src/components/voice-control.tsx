@@ -12,16 +12,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useTeamNames } from "@/contexts/TeamContext";
 import type { Game, Player } from "@shared/schema";
-import AudioRecorder from 'audio-recorder-polyfill';
 
-// Configurar el polyfill para navegadores que no soporten MediaRecorder
-window.MediaRecorder = AudioRecorder;
+// No necesitamos el polyfill ya que usaremos la API nativa
 
 interface CommandDebug {
   transcription: string;
   interpretation: any;
   status: 'pending' | 'success' | 'error';
   error?: string;
+  audioBlob?: Blob;
 }
 
 export function VoiceControl() {
@@ -38,13 +37,12 @@ export function VoiceControl() {
   });
 
   const activeGame = games.find(
-    g => 
+    g =>
       g.homeTeamId === selectedTeams.home &&
       g.awayTeamId === selectedTeams.away &&
       g.status !== "finished"
   );
 
-  // Obtener los jugadores del juego activo
   const { data: players = [] } = useQuery<Player[]>({
     queryKey: [`/api/games/${activeGame?.id}/players`],
     enabled: !!activeGame?.id,
@@ -119,11 +117,19 @@ export function VoiceControl() {
 
   const processAudioCommand = async (audioBlob: Blob) => {
     try {
+      console.log("Iniciando procesamiento de audio, tamaño:", audioBlob.size);
       const formData = new FormData();
       formData.append('file', audioBlob, 'audio.webm');
       formData.append('model', 'whisper-1');
       formData.append('language', 'es');
       formData.append('response_format', 'json');
+
+      setCommandDebug({
+        transcription: "Transcribiendo...",
+        interpretation: null,
+        status: 'pending',
+        audioBlob
+      });
 
       console.log("Enviando audio a OpenAI para transcripción...");
       const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
@@ -147,19 +153,19 @@ export function VoiceControl() {
         throw new Error("No se pudo transcribir el audio");
       }
 
-      setCommandDebug({
+      setCommandDebug(prev => ({
+        ...prev!,
         transcription: transcription.text,
-        interpretation: null,
         status: 'pending'
-      });
+      }));
 
       console.log("Enviando comando para interpretación:", transcription.text);
       const interpretResponse = await fetch("/api/interpret-command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           command: transcription.text,
-          teamNames 
+          teamNames
         }),
       });
 
@@ -178,20 +184,17 @@ export function VoiceControl() {
         throw new Error("No se pudo interpretar el comando de voz");
       }
 
-      // Verificamos que tengamos todos los datos necesarios
       if (!interpretation.playerId || !interpretation.team || !interpretation.eventType) {
         console.error("Interpretación incompleta:", interpretation);
         throw new Error("La interpretación no contiene toda la información necesaria");
       }
 
-      // Convertir playerId a número si viene como string
-      const numericPlayerId = typeof interpretation.playerId === 'string' 
-        ? parseInt(interpretation.playerId) 
+      const numericPlayerId = typeof interpretation.playerId === 'string'
+        ? parseInt(interpretation.playerId)
         : interpretation.playerId;
 
-      // Verificar que el jugador existe en el juego actual
-      const player = players.find(p => 
-        p.number === numericPlayerId && 
+      const player = players.find(p =>
+        p.number === numericPlayerId &&
         p.team === (interpretation.team === 'home' ? selectedTeams.home?.toString() : selectedTeams.away?.toString())
       );
 
@@ -206,16 +209,14 @@ export function VoiceControl() {
 
       console.log("Jugador encontrado:", player);
 
-      // Convertir el equipo al formato correcto (ID como string)
-      const teamId = interpretation.team === 'home' ? 
-        selectedTeams.home?.toString() : 
+      const teamId = interpretation.team === 'home' ?
+        selectedTeams.home?.toString() :
         selectedTeams.away?.toString();
 
       if (!teamId) {
         throw new Error("Error al determinar el ID del equipo");
       }
 
-      // Crear el evento usando el ID correcto del jugador
       const eventData = {
         playerId: player.id,
         team: teamId,
@@ -228,7 +229,6 @@ export function VoiceControl() {
       console.log("Enviando evento:", eventData);
       await addEvent.mutateAsync(eventData);
 
-      // Generar mensaje descriptivo
       let description = "";
       const teamName = interpretation.team === "home" ? teamNames.home : teamNames.away;
 
@@ -250,7 +250,7 @@ export function VoiceControl() {
           break;
       }
 
-      toast({ 
+      toast({
         title: "Comando procesado correctamente",
         description
       });
@@ -262,48 +262,77 @@ export function VoiceControl() {
         description: error.message,
         variant: "destructive"
       });
-      setCommandDebug(prev => prev ? { ...prev, status: 'error', error: error.message } : null);
-    } finally {
-      if (mediaRecorderRef.current && isRecording) {
-        mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
-        setIsRecording(false);
-      }
+      setCommandDebug(prev => prev ? {
+        ...prev,
+        status: 'error',
+        error: error.message
+      } : null);
     }
   };
 
   const startRecording = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          sampleRate: 16000,
+          sampleSize: 16,
+          echoCancellation: true,
+          noiseSuppression: true,
+        }
+      });
+
       setHasPermission(true);
+      audioChunksRef.current = [];
 
       const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: 'audio/webm'
+        mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : 'audio/webm'
+      });
+
+      console.log("MediaRecorder configurado con:", {
+        mimeType: mediaRecorder.mimeType,
+        state: mediaRecorder.state
       });
 
       mediaRecorder.ondataavailable = (event) => {
+        console.log("Datos de audio disponibles:", event.data.size, "bytes");
         if (event.data.size > 0) {
           audioChunksRef.current.push(event.data);
         }
       };
 
       mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        audioChunksRef.current = [];
+        console.log("MediaRecorder detenido, chunks:", audioChunksRef.current.length);
+        const audioBlob = new Blob(audioChunksRef.current, {
+          type: mediaRecorder.mimeType
+        });
+        console.log("Blob de audio creado:", audioBlob.size, "bytes");
         await processAudioCommand(audioBlob);
+      };
+
+      mediaRecorder.onerror = (event) => {
+        console.error("Error en MediaRecorder:", event);
+        toast({
+          title: "Error en la grabación",
+          description: "Hubo un problema al grabar el audio",
+          variant: "destructive"
+        });
       };
 
       mediaRecorderRef.current = mediaRecorder;
       mediaRecorderRef.current.start();
       setIsRecording(true);
 
-      // Detener la grabación automáticamente después de 1.5 segundos
       setTimeout(() => {
-        if (mediaRecorderRef.current && isRecording) {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+          console.log("Deteniendo grabación automáticamente");
           mediaRecorderRef.current.stop();
         }
       }, 1500);
 
-      toast({ 
+      toast({
         title: "Control de voz activado",
         description: "Grabando... Di un comando claro y conciso"
       });
@@ -361,8 +390,8 @@ export function VoiceControl() {
             <button
               onClick={toggleRecording}
               className={`p-2 rounded-full transition-all duration-200 ${
-                isRecording 
-                  ? "bg-[#C9082A] animate-pulse" 
+                isRecording
+                  ? "bg-[#C9082A] animate-pulse"
                   : "bg-[#17408B]"
               } text-white hover:opacity-90 disabled:opacity-50`}
               disabled={!activeGame}
@@ -401,6 +430,13 @@ export function VoiceControl() {
           </DialogHeader>
 
           <div className="space-y-4">
+            <div>
+              <h3 className="font-medium mb-2">Audio grabado:</h3>
+              {commandDebug?.audioBlob && (
+                <audio controls src={URL.createObjectURL(commandDebug.audioBlob)} />
+              )}
+            </div>
+
             <div>
               <h3 className="font-medium mb-2">Transcripción:</h3>
               <div className="p-2 bg-gray-100 rounded">
