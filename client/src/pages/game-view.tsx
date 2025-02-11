@@ -92,6 +92,16 @@ export default function GameView() {
               setShowStats={setShowTeamStats}
             />
             <div className="flex flex-col gap-2">
+              <Button
+                onClick={() => {
+                  fetch(`/api/games/${currentGame.id}/finish`, {
+                    method: "POST",
+                  });
+                }}
+                className="ml-4 bg-[#C9082A] hover:bg-opacity-90"
+              >
+                Finalizar Partido
+              </Button>
               <Button onClick={() => setShowTeamStats(true)} className="ml-4">
                 Ver Estadísticas por Equipo
               </Button>
