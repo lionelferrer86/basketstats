@@ -335,14 +335,6 @@ export class DatabaseStorage implements IStorage {
       await this.initializeGamePlayers(gameId);
     }
 
-    // Si el juego está terminando, limpiar el gameId de los jugadores
-    if (status === 'finished') {
-      await db
-        .update(players)
-        .set({ gameId: null })
-        .where(eq(players.gameId, gameId));
-    }
-
     const [updatedGame] = await db
       .update(games)
       .set({
