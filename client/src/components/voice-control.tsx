@@ -1,6 +1,12 @@
 import { useState, useRef, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Mic, MicOff } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
@@ -11,9 +17,17 @@ import AudioRecorder from 'audio-recorder-polyfill';
 // Configurar el polyfill para navegadores que no soporten MediaRecorder
 window.MediaRecorder = AudioRecorder;
 
+interface CommandDebug {
+  transcription: string;
+  interpretation: any;
+  status: 'pending' | 'success' | 'error';
+  error?: string;
+}
+
 export function VoiceControl() {
   const [isRecording, setIsRecording] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+  const [commandDebug, setCommandDebug] = useState<CommandDebug | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const { toast } = useToast();
@@ -82,7 +96,7 @@ export function VoiceControl() {
 
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || "Error al registrar evento");
+        throw new Error(error.message);
       }
       return res.json();
     },
@@ -90,6 +104,7 @@ export function VoiceControl() {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
       queryClient.invalidateQueries({ queryKey: [`/api/games/${activeGame?.id}/players`] });
       queryClient.invalidateQueries({ queryKey: [`/api/games/${activeGame?.id}`] });
+      setCommandDebug(prev => prev ? { ...prev, status: 'success' } : null);
     },
     onError: (error: Error) => {
       console.error("Error en addEvent:", error);
@@ -98,6 +113,7 @@ export function VoiceControl() {
         description: error.message,
         variant: "destructive"
       });
+      setCommandDebug(prev => prev ? { ...prev, status: 'error', error: error.message } : null);
     }
   });
 
@@ -131,6 +147,12 @@ export function VoiceControl() {
         throw new Error("No se pudo transcribir el audio");
       }
 
+      setCommandDebug({
+        transcription: transcription.text,
+        interpretation: null,
+        status: 'pending'
+      });
+
       console.log("Enviando comando para interpretación:", transcription.text);
       const interpretResponse = await fetch("/api/interpret-command", {
         method: "POST",
@@ -149,6 +171,8 @@ export function VoiceControl() {
 
       const interpretation = await interpretResponse.json();
       console.log("Interpretación recibida:", interpretation);
+
+      setCommandDebug(prev => prev ? { ...prev, interpretation } : null);
 
       if (!interpretation) {
         throw new Error("No se pudo interpretar el comando de voz");
@@ -238,6 +262,7 @@ export function VoiceControl() {
         description: error.message,
         variant: "destructive"
       });
+      setCommandDebug(prev => prev ? { ...prev, status: 'error', error: error.message } : null);
     } finally {
       if (mediaRecorderRef.current && isRecording) {
         mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
@@ -328,40 +353,83 @@ export function VoiceControl() {
   }, []);
 
   return (
-    <Card className="h-auto">
-      <div className="p-3 border-b">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">Control de Voz</h2>
-          <button
-            onClick={toggleRecording}
-            className={`p-2 rounded-full transition-all duration-200 ${
-              isRecording 
-                ? "bg-[#C9082A] animate-pulse" 
-                : "bg-[#17408B]"
-            } text-white hover:opacity-90 disabled:opacity-50`}
-            disabled={!activeGame}
-          >
-            {isRecording ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
-          </button>
-        </div>
-      </div>
-
-      <div className="p-3 text-sm text-gray-500">
-        {!activeGame ? (
-          "Selecciona un juego activo para usar el control de voz"
-        ) : isRecording ? (
-          <div className="space-y-2">
-            <p>Grabando... Di un comando como:</p>
-            <ul className="list-disc pl-4">
-              <li>"triple para el jugador 10"</li>
-              <li>"rebote para el número 21"</li>
-              <li>"canasta del 15"</li>
-            </ul>
+    <>
+      <Card className="h-auto">
+        <div className="p-3 border-b">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold">Control de Voz</h2>
+            <button
+              onClick={toggleRecording}
+              className={`p-2 rounded-full transition-all duration-200 ${
+                isRecording 
+                  ? "bg-[#C9082A] animate-pulse" 
+                  : "bg-[#17408B]"
+              } text-white hover:opacity-90 disabled:opacity-50`}
+              disabled={!activeGame}
+            >
+              {isRecording ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+            </button>
           </div>
-        ) : (
-          "Haz clic en el micrófono para activar el control de voz"
-        )}
-      </div>
-    </Card>
+        </div>
+
+        <div className="p-3 text-sm text-gray-500">
+          {!activeGame ? (
+            "Selecciona un juego activo para usar el control de voz"
+          ) : isRecording ? (
+            <div className="space-y-2">
+              <p>Grabando... Di un comando como:</p>
+              <ul className="list-disc pl-4">
+                <li>"triple para el jugador 10"</li>
+                <li>"rebote para el número 21"</li>
+                <li>"canasta del 15"</li>
+              </ul>
+            </div>
+          ) : (
+            "Haz clic en el micrófono para activar el control de voz"
+          )}
+        </div>
+      </Card>
+
+      <Dialog open={!!commandDebug} onOpenChange={() => setCommandDebug(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              Debug del Comando de Voz
+              {commandDebug?.status === 'success' && " ✅"}
+              {commandDebug?.status === 'error' && " ❌"}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div>
+              <h3 className="font-medium mb-2">Transcripción:</h3>
+              <div className="p-2 bg-gray-100 rounded">
+                {commandDebug?.transcription}
+              </div>
+            </div>
+
+            {commandDebug?.interpretation && (
+              <div>
+                <h3 className="font-medium mb-2">Interpretación:</h3>
+                <div className="p-2 bg-gray-100 rounded">
+                  <pre className="whitespace-pre-wrap">
+                    {JSON.stringify(commandDebug.interpretation, null, 2)}
+                  </pre>
+                </div>
+              </div>
+            )}
+
+            {commandDebug?.error && (
+              <div>
+                <h3 className="font-medium text-red-600 mb-2">Error:</h3>
+                <div className="p-2 bg-red-50 text-red-600 rounded">
+                  {commandDebug.error}
+                </div>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
