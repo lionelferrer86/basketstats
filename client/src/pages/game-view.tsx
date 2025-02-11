@@ -55,13 +55,9 @@ export default function GameView() {
     return <div className="p-8 text-center">Cargando...</div>;
   }
 
-  // Solo filtrar jugadores cuando currentGame está disponible
-  const homePlayers = gamePlayers.filter(p => 
-    p.team === currentGame.homeTeamId.toString()
-  );
-  const awayPlayers = gamePlayers.filter(p => 
-    p.team === currentGame.awayTeamId.toString()
-  );
+  // Filter players only when currentGame is available
+  const homePlayers = gamePlayers.filter(p => p.team === currentGame.homeTeamId?.toString());
+  const awayPlayers = gamePlayers.filter(p => p.team === currentGame.awayTeamId?.toString());
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] pb-8">
