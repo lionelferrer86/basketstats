@@ -81,10 +81,10 @@ function TeamTable({ players }: { players: Player[] }) {
 export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogProps) {
   const { teamNames, selectedTeams } = useTeamNames();
   const homePlayers = players
-    .filter(p => p.team === selectedTeams.home?.toString())
+    .filter(p => p.team === selectedTeams.home)
     .sort((a, b) => a.number - b.number);
   const awayPlayers = players
-    .filter(p => p.team === selectedTeams.away?.toString())
+    .filter(p => p.team === selectedTeams.away)
     .sort((a, b) => a.number - b.number);
 
   return (

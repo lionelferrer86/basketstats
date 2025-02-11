@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
-import type { Game, GamePlayer, Team } from "@shared/schema";
+import type { Game, Player, Team } from "@shared/schema";
 import { PlayerStats } from "@/components/player-stats";
 import { VoiceControl } from "@/components/voice-control";
 import { TeamStatsDialog } from "@/components/team-stats-dialog";
@@ -27,7 +27,7 @@ export default function GameView() {
   });
 
   // Get game players
-  const { data: gamePlayers = [], isLoading: isLoadingPlayers } = useQuery<GamePlayer[]>({
+  const { data: players = [], isLoading: isLoadingPlayers } = useQuery<Player[]>({
     queryKey: [`/api/games/${id}/players`],
     enabled: !!id,
   });
@@ -64,14 +64,6 @@ export default function GameView() {
   const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
 
   if (!homeTeam || !awayTeam) {
-    console.log('Estado actual:', {
-      equipos: teams.map(t => ({ id: t.id, name: t.name })),
-      partido: {
-        id: currentGame.id,
-        equipoLocal: currentGame.homeTeamId,
-        equipoVisitante: currentGame.awayTeamId
-      }
-    });
     return (
       <div className="p-8 text-center">
         Error: No se encontraron los equipos del partido
@@ -79,12 +71,12 @@ export default function GameView() {
     );
   }
 
-  // Filtrar jugadores por equipo usando IDs
-  const homePlayers = gamePlayers
+  // Filtrar jugadores por equipo
+  const homePlayers = players
     .filter(p => p.team === currentGame.homeTeamId)
     .sort((a, b) => a.number - b.number);
 
-  const awayPlayers = gamePlayers
+  const awayPlayers = players
     .filter(p => p.team === currentGame.awayTeamId)
     .sort((a, b) => a.number - b.number);
 
@@ -95,7 +87,7 @@ export default function GameView() {
           <div className="flex items-center justify-between">
             <Scoreboard
               game={currentGame}
-              players={gamePlayers}
+              players={players}
               showStats={showTeamStats}
               setShowStats={setShowTeamStats}
             />
@@ -132,7 +124,7 @@ export default function GameView() {
           <TeamStatsDialog
             isOpen={showTeamStats}
             onClose={() => setShowTeamStats(false)}
-            players={gamePlayers}
+            players={players}
           />
         </div>
       </div>

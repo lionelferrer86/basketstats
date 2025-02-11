@@ -1,12 +1,11 @@
 import { db } from "./db";
-import { eq, and, or } from "drizzle-orm";
+import { eq, and, or, isNull } from "drizzle-orm";
 import { 
-  teams, players, gameEvents, games, gamePlayers,
+  teams, players, gameEvents, games,
   type Team, type InsertTeam,
   type Player, type InsertPlayer,
   type GameEvent, type InsertEvent,
-  type Game, type InsertGame,
-  type GamePlayer, type InsertGamePlayer
+  type Game, type InsertGame
 } from "@shared/schema";
 
 export interface IStorage {
@@ -34,7 +33,7 @@ export interface IStorage {
   deletePlayer(id: number): Promise<void>;
   deleteTeam(id: number): Promise<void>;
   deleteGame(id: number): Promise<void>;
-  getGamePlayers(gameId: number): Promise<GamePlayer[]>;
+  getGamePlayers(gameId: number): Promise<Player[]>;
   getTeam(id: number): Promise<Team | undefined>;
 }
 
@@ -59,42 +58,6 @@ export class DatabaseStorage implements IStorage {
       .from(players)
       .where(eq(players.id, id));
     return player;
-  }
-
-  private async getOrCreateGamePlayer(playerId: number, gameId: number): Promise<GamePlayer> {
-    const player = await this.getPlayer(playerId);
-    if (!player) throw new Error(`Jugador ${playerId} no encontrado`);
-
-    // Buscar si ya existe un game_player para este jugador en este juego
-    const [existingGamePlayer] = await db
-      .select()
-      .from(gamePlayers)
-      .where(and(
-        eq(gamePlayers.gameId, gameId),
-        eq(gamePlayers.originalPlayerId, playerId)
-      ));
-
-    if (existingGamePlayer) return existingGamePlayer;
-
-    // Si no existe, crear uno nuevo
-    const [gamePlayer] = await db
-      .insert(gamePlayers)
-      .values({
-        gameId,
-        originalPlayerId: player.id,
-        name: player.name,
-        number: player.number,
-        team: player.team,
-        points: 0,
-        twoPointShots: 0,
-        threePointShots: 0,
-        rebounds: 0,
-        assists: 0,
-        fouls: 0
-      })
-      .returning();
-
-    return gamePlayer;
   }
 
   async addPlayer(player: InsertPlayer): Promise<Player> {
@@ -167,28 +130,27 @@ export class DatabaseStorage implements IStorage {
       throw new Error("No se pueden registrar eventos en un juego finalizado");
     }
 
-    // Obtener o crear el game_player correspondiente
-    const gamePlayer = await this.getOrCreateGamePlayer(event.playerId, event.gameId);
+    const player = await this.getPlayer(event.playerId);
+    if (!player) throw new Error(`Jugador ${event.playerId} no encontrado`);
 
-    const isHome = gamePlayer.team === game.homeTeamId;
+    const isHome = player.team === game.homeTeamId;
     const teamType = isHome ? "Local" : "Visitante";
 
-    let eventType = `${teamType}: ${gamePlayer.name} `;
+    let eventType = `${teamType}: ${player.name} `;
     if (event.points) {
       eventType += `anotó ${event.points} puntos`;
       const isTwoPointer = event.points === 2;
       const isThreePointer = event.points === 3;
 
-      // Actualizar estadísticas del game_player
-      const [updatedGamePlayer] = await db
-        .update(gamePlayers)
-        .set({
-          points: gamePlayer.points + event.points,
-          twoPointShots: isTwoPointer ? gamePlayer.twoPointShots + 1 : gamePlayer.twoPointShots,
-          threePointShots: isThreePointer ? gamePlayer.threePointShots + 1 : gamePlayer.threePointShots
-        })
-        .where(eq(gamePlayers.id, gamePlayer.id))
-        .returning();
+      // Actualizar estadísticas del jugador
+      await this.updatePlayerStats(
+        player.id,
+        event.points,
+        undefined,
+        undefined,
+        isTwoPointer,
+        isThreePointer
+      );
 
       // Actualizar el marcador del juego
       if (isHome) {
@@ -199,32 +161,15 @@ export class DatabaseStorage implements IStorage {
 
     } else if (event.eventType.toLowerCase().includes('rebote')) {
       eventType += 'capturó un rebote';
-      await db
-        .update(gamePlayers)
-        .set({
-          rebounds: gamePlayer.rebounds + 1
-        })
-        .where(eq(gamePlayers.id, gamePlayer.id));
+      await this.updatePlayerStats(player.id, undefined, 1);
 
     } else if (event.eventType.toLowerCase().includes('asistencia')) {
       eventType += 'dio una asistencia';
-      await db
-        .update(gamePlayers)
-        .set({
-          assists: gamePlayer.assists + 1
-        })
-        .where(eq(gamePlayers.id, gamePlayer.id));
+      await this.updatePlayerStats(player.id, undefined, undefined, 1);
 
     } else if (event.eventType.toLowerCase().includes('falta')) {
-      const [updatedGamePlayer] = await db
-        .update(gamePlayers)
-        .set({
-          fouls: gamePlayer.fouls + 1
-        })
-        .where(eq(gamePlayers.id, gamePlayer.id))
-        .returning();
-
-      const numFaltas = updatedGamePlayer.fouls;
+      const updatedPlayer = await this.updatePlayerStats(player.id, undefined, undefined, undefined, undefined, undefined, 1);
+      const numFaltas = updatedPlayer.fouls;
       eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
     } else {
       eventType += event.eventType;
@@ -277,7 +222,7 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
 
-    // Si el juego se crea como 'in_progress', inicializamos los jugadores inmediatamente
+    // Si el juego se crea como 'in_progress', asignar el gameId a los jugadores
     if (game.status === 'in_progress') {
       await this.initializeGamePlayers(newGame.id);
     }
@@ -289,42 +234,32 @@ export class DatabaseStorage implements IStorage {
     const game = await this.getGame(gameId);
     if (!game) throw new Error(`Juego ${gameId} no encontrado`);
 
-    // Obtener todos los jugadores activos
-    const allPlayers = await this.getPlayers();
+    // Obtener los jugadores de ambos equipos que no estén en otro juego
+    const availablePlayers = await db
+      .select()
+      .from(players)
+      .where(and(
+        or(
+          eq(players.team, game.homeTeamId),
+          eq(players.team, game.awayTeamId)
+        ),
+        isNull(players.gameId)
+      ));
 
-    // Filtrar jugadores por equipo
-    const homePlayers = allPlayers.filter(p => p.team === game.homeTeamId);
-    const awayPlayers = allPlayers.filter(p => p.team === game.awayTeamId);
-
-    // Crear game_players para todos los jugadores activos
-    const allGamePlayers = [...homePlayers, ...awayPlayers];
-
-    for (const player of allGamePlayers) {
-      const [existingGamePlayer] = await db
-        .select()
-        .from(gamePlayers)
-        .where(and(
-          eq(gamePlayers.gameId, gameId),
-          eq(gamePlayers.originalPlayerId, player.id)
-        ));
-
-      if (!existingGamePlayer) {
-        await db
-          .insert(gamePlayers)
-          .values({
-            gameId,
-            originalPlayerId: player.id,
-            name: player.name,
-            number: player.number,
-            team: player.team,
-            points: 0,
-            twoPointShots: 0,
-            threePointShots: 0,
-            rebounds: 0,
-            assists: 0,
-            fouls: 0
-          });
-      }
+    // Asignar el gameId a todos los jugadores disponibles
+    for (const player of availablePlayers) {
+      await db
+        .update(players)
+        .set({ 
+          gameId,
+          points: 0,
+          twoPointShots: 0,
+          threePointShots: 0,
+          rebounds: 0,
+          assists: 0,
+          fouls: 0
+        })
+        .where(eq(players.id, player.id));
     }
   }
 
@@ -343,9 +278,17 @@ export class DatabaseStorage implements IStorage {
     const game = await this.getGame(gameId);
     if (!game) throw new Error(`Juego ${gameId} no encontrado`);
 
-    // Si el juego está iniciando, copiar los jugadores actuales a game_players
+    // Si el juego está iniciando, asignar el gameId a los jugadores
     if (status === 'in_progress' && game.status === 'pending') {
       await this.initializeGamePlayers(gameId);
+    }
+
+    // Si el juego está terminando, limpiar el gameId de los jugadores
+    if (status === 'finished') {
+      await db
+        .update(players)
+        .set({ gameId: null })
+        .where(eq(players.gameId, gameId));
     }
 
     const [updatedGame] = await db
@@ -406,14 +349,15 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getGamePlayers(gameId: number): Promise<GamePlayer[]> {
+  async getGamePlayers(gameId: number): Promise<Player[]> {
     const players = await db
       .select()
-      .from(gamePlayers)
-      .where(eq(gamePlayers.gameId, gameId));
+      .from(players)
+      .where(eq(players.gameId, gameId));
 
     return players;
   }
+
   async getTeam(id: number): Promise<Team | undefined> {
     const [team] = await db
       .select()
@@ -429,10 +373,11 @@ export class DatabaseStorage implements IStorage {
       throw new Error(`Juego ${id} no encontrado`);
     }
 
-    // Eliminar los game_players asociados
+    // Limpiar el gameId de los jugadores asociados
     await db
-      .delete(gamePlayers)
-      .where(eq(gamePlayers.gameId, id));
+      .update(players)
+      .set({ gameId: null })
+      .where(eq(players.gameId, id));
 
     // Eliminar los eventos del juego
     await db
