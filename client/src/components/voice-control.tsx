@@ -79,9 +79,8 @@ export function VoiceControl() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/players"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/games/${activeGame?.id}/players`] });
       queryClient.invalidateQueries({ queryKey: [`/api/games/${activeGame?.id}`] });
-      toast({ title: "Evento registrado correctamente" });
     },
     onError: (error: Error) => {
       toast({
@@ -166,9 +165,33 @@ export function VoiceControl() {
         assists: interpretation.assists
       });
 
+      // Generar mensaje descriptivo basado en el tipo de evento
+      let description = "";
+      const teamName = interpretation.team === "home" ? teamNames.home : teamNames.away;
+
+      switch (interpretation.eventType) {
+        case "Anotación de 3 puntos":
+          description = `Se anotaron 3 puntos para ${player.name} del equipo ${teamName}`;
+          break;
+        case "Anotación de 2 puntos":
+          description = `Se anotaron 2 puntos para ${player.name} del equipo ${teamName}`;
+          break;
+        case "Capturó un rebote":
+          description = `Se registró un rebote para ${player.name} del equipo ${teamName}`;
+          break;
+        case "Dio una asistencia":
+          description = `Se registró una asistencia para ${player.name} del equipo ${teamName}`;
+          break;
+        case "falta":
+          description = `Se registró una falta para ${player.name} del equipo ${teamName}`;
+          break;
+        default:
+          description = `Se registró la acción para ${player.name} del equipo ${teamName}`;
+      }
+
       toast({ 
         title: "Comando procesado correctamente",
-        description: `Se registró la acción para el jugador ${player.name}`
+        description
       });
     } catch (error: any) {
       console.error("Error procesando el comando de voz:", error);
