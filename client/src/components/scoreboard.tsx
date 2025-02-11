@@ -24,7 +24,7 @@ interface ScoreboardProps {
   players: Player[];
   showStats: boolean;
   setShowStats: (show: boolean) => void;
-  gameId: number;
+  gameId?: number;
 }
 
 export function Scoreboard({ players, showStats, setShowStats, gameId }: ScoreboardProps) {
@@ -36,11 +36,13 @@ export function Scoreboard({ players, showStats, setShowStats, gameId }: Scorebo
     queryKey: ["/api/games"],
   });
 
-  const currentGame = games.find(g => g.id === gameId);
+  const currentGame = gameId ? games.find(g => g.id === gameId) : undefined;
   const isGameFinished = currentGame?.status === "finished";
 
   const finishGame = useMutation({
     mutationFn: async () => {
+      if (!gameId) throw new Error("No game ID provided");
+
       const res = await fetch(`/api/games/${gameId}/finish`, {
         method: "POST",
       });
@@ -116,7 +118,7 @@ export function Scoreboard({ players, showStats, setShowStats, gameId }: Scorebo
           </div>
 
           {/* Finish Game Button */}
-          {!isGameFinished && (
+          {gameId && !isGameFinished && (
             <Button
               variant="destructive"
               className="ml-8"

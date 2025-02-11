@@ -7,7 +7,7 @@ import { VoiceControl } from "@/components/voice-control";
 import { TeamSettings } from "@/components/team-settings";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { useQuery } from "@tanstack/react-query";
-import type { Player } from "@shared/schema";
+import type { Player, Game } from "@shared/schema";
 import { Settings, BarChart2 } from "lucide-react";
 
 export default function Home() {
@@ -19,6 +19,17 @@ export default function Home() {
     queryKey: ["/api/players"],
     refetchInterval: 1000
   });
+
+  const { data: games = [] } = useQuery<Game[]>({
+    queryKey: ["/api/games"],
+  });
+
+  // Encontrar el juego activo basado en los equipos seleccionados
+  const activeGame = games.find(
+    g => 
+      g.homeTeamId === selectedTeams.home &&
+      g.awayTeamId === selectedTeams.away
+  );
 
   const homePlayers = players
     .filter(p => p.team === selectedTeams.home?.toString())
@@ -67,7 +78,12 @@ export default function Home() {
           <div className="flex-1">
             {/* Scoreboard Section */}
             <div className="mb-8">
-              <Scoreboard players={players} showStats={showStats} setShowStats={setShowStats} />
+              <Scoreboard 
+                players={players} 
+                showStats={showStats} 
+                setShowStats={setShowStats}
+                gameId={activeGame?.id}
+              />
             </div>
 
             {/* Teams Section */}
