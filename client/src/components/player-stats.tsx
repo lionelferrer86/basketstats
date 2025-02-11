@@ -13,12 +13,10 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import type { GamePlayer, Game } from "@shared/schema";
-import { useTeamNames } from "@/contexts/TeamContext";
 
 interface PlayerStatsProps {
   players: GamePlayer[];
   gameId?: number;
-  teamId?: number;
 }
 
 function StatsDialog({ player, isOpen, onClose }: {
@@ -67,29 +65,21 @@ function StatsDialog({ player, isOpen, onClose }: {
   );
 }
 
-export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
+export function PlayerStats({ players, gameId }: PlayerStatsProps) {
   const { toast } = useToast();
   const [selectedPlayer, setSelectedPlayer] = useState<GamePlayer | null>(null);
   const MAX_FOULS = 5;
-  const { selectedTeams } = useTeamNames();
 
-  const { data: games = [] } = useQuery<Game[]>({
-    queryKey: ["/api/games"],
+  // Obtener el juego actual
+  const { data: currentGame } = useQuery<Game>({
+    queryKey: ["/api/games", Number(gameId)],
+    enabled: !!gameId,
   });
 
-  // Filter players by team
-  const teamPlayers = players.filter(p => teamId && p.team === teamId.toString());
+  const isGameFinished = currentGame?.status === "finished";
 
-  // Find active game based on gameId or selected teams
-  const activeGame = gameId
-    ? games.find(g => g.id === gameId)
-    : games.find(g =>
-      g.homeTeamId === selectedTeams.home &&
-      g.awayTeamId === selectedTeams.away &&
-      g.status === "in_progress"
-    );
-
-  const isGameFinished = activeGame?.status === "finished";
+  console.log('Current Game:', currentGame); // Debugging
+  console.log('Players in Stats:', players); // Debugging
 
   const addEvent = useMutation({
     mutationFn: async ({
@@ -105,7 +95,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
       rebounds?: number;
       assists?: number;
     }) => {
-      if (!activeGame) {
+      if (!currentGame) {
         throw new Error("No hay un juego activo");
       }
 
@@ -123,9 +113,10 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
           points,
           rebounds,
           assists,
-          gameId: activeGame.id,
+          gameId: currentGame.id,
         }),
       });
+
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || "Error al registrar evento");
@@ -135,7 +126,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "players"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/games"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId] });
     },
     onError: (error: Error) => {
       toast({
@@ -147,7 +138,7 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   });
 
   // Ordenar jugadores: primero por faltas (los expulsados al final) y luego por número
-  const sortedPlayers = [...teamPlayers].sort((a, b) => {
+  const sortedPlayers = [...players].sort((a, b) => {
     // Si ambos están expulsados o ninguno está expulsado, ordenar por número
     if (
       (a.fouls >= MAX_FOULS && b.fouls >= MAX_FOULS) ||

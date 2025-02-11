@@ -7,7 +7,7 @@ import { TeamStatsDialog } from "@/components/team-stats-dialog";
 import { EventList } from "@/components/event-list";
 import { Scoreboard } from "@/components/scoreboard";
 import { useTeamNames } from "@/contexts/TeamContext";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 export default function GameView() {
@@ -32,6 +32,8 @@ export default function GameView() {
     enabled: !!id,
   });
 
+  console.log('Game Players:', gamePlayers); // Debugging
+
   useEffect(() => {
     if (currentGame && teams.length > 0) {
       const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
@@ -51,9 +53,15 @@ export default function GameView() {
     }
   }, [currentGame, teams, setTeamNames, setSelectedTeams]);
 
-  if (!currentGame) {
+  if (!currentGame || !gamePlayers) {
     return <div className="p-8 text-center">Cargando...</div>;
   }
+
+  const homePlayers = gamePlayers.filter(p => p.team === currentGame.homeTeamId.toString());
+  const awayPlayers = gamePlayers.filter(p => p.team === currentGame.awayTeamId.toString());
+
+  console.log('Home Players:', homePlayers); // Debugging
+  console.log('Away Players:', awayPlayers); // Debugging
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] pb-8">
@@ -82,7 +90,7 @@ export default function GameView() {
             <div className="space-y-4">
               <h2 className="text-xl font-bold">{teamNames.home}</h2>
               <PlayerStats
-                players={gamePlayers}
+                players={homePlayers}
                 gameId={currentGame.id}
                 teamId={currentGame.homeTeamId}
               />
@@ -92,7 +100,7 @@ export default function GameView() {
             <div className="space-y-4">
               <h2 className="text-xl font-bold">{teamNames.away}</h2>
               <PlayerStats
-                players={gamePlayers}
+                players={awayPlayers}
                 gameId={currentGame.id}
                 teamId={currentGame.awayTeamId}
               />
