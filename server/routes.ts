@@ -34,18 +34,17 @@ async function interpretVoiceCommand(command: string, teamNames: { home: string;
           - El número del jugador puede aparecer como "número X", "el X", "#X", "jugador X" o solo "X"
           - Extrae el número del jugador incluso si está escrito con palabras
           - El equipo debe ser reconocido con las siguientes palabras clave:
-            * "home" (equipo local): "${teamNames.home}", "local", "locales", "casa"
+            * "home" (equipo local): "${teamNames.home}", "la barba", "local", "locales", "casa"
             * "away" (equipo visitante): "${teamNames.away}", "visitante", "visitantes"
           - Si no se menciona explícitamente el equipo, NO asumas uno por defecto
           - Si no puedes identificar claramente la acción o el jugador, devuelve null
 
           EJEMPLOS:
-          "tres puntos para el 22 de ${teamNames.home}" -> { "playerId": 22, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
-          "${teamNames.away} 5 hace una canasta" -> { "playerId": 5, "team": "away", "eventType": "Anotación de 2 puntos", "points": 2 }
-          "falta del 22 de ${teamNames.home}" -> { "playerId": 22, "team": "home", "eventType": "falta" }
-          "rebote para el 22 de ${teamNames.home}" -> { "playerId": 22, "team": "home", "eventType": "Capturó un rebote", "rebounds": 1 }
-          "el 11 de ${teamNames.home} anota tres puntos" -> { "playerId": 11, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
+          "3 puntos para el 12 de la barba" -> { "playerId": 12, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
+          "rebote para el 21 de la barba" -> { "playerId": 21, "team": "home", "eventType": "Capturó un rebote", "rebounds": 1 }
+          "el 5 de ${teamNames.away} hace una canasta" -> { "playerId": 5, "team": "away", "eventType": "Anotación de 2 puntos", "points": 2 }
           "asistencia del número once de ${teamNames.away}" -> { "playerId": 11, "team": "away", "eventType": "Dio una asistencia", "assists": 1 }
+          "falta del 22 de ${teamNames.home}" -> { "playerId": 22, "team": "home", "eventType": "falta", "fouls": 1 }
 
           Responde SOLO con el JSON, sin texto adicional.`
         },

@@ -145,7 +145,7 @@ export function VoiceControl() {
 
       toast({ 
         title: "Control de voz activado",
-        description: `Di por ejemplo:\n- 'tres puntos para el 22 de ${teamNames.home}'\n- 'el 5 de ${teamNames.away} hace una canasta'\n- 'rebote para el 22 de ${teamNames.home}'`
+        description: `Ejemplos de comandos:\n- '3 puntos para el 12 de ${teamNames.home}'\n- 'rebote para el 21 de ${teamNames.home}'\n- 'asistencia del 5 de ${teamNames.away}'`
       });
     } catch (error: any) {
       console.error("Error al iniciar la grabación:", error);
@@ -214,7 +214,14 @@ export function VoiceControl() {
         {!activeGame ? (
           "Selecciona un juego activo para usar el control de voz"
         ) : isRecording ? (
-          `Grabando... Di por ejemplo:\n'3 puntos para el 22 de ${teamNames.home}' o 'rebote para el 22 de ${teamNames.away}'`
+          <div className="space-y-2">
+            <p>Grabando... Di alguno de estos comandos:</p>
+            <ul className="list-disc pl-4">
+              <li>{`"3 puntos para el 12 de ${teamNames.home}"`}</li>
+              <li>{`"rebote para el 21 de ${teamNames.home}"`}</li>
+              <li>{`"asistencia del 5 de ${teamNames.away}"`}</li>
+            </ul>
+          </div>
         ) : (
           "Haz clic en el micrófono para activar el control de voz"
         )}
