@@ -1,12 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Mic, MicOff } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
@@ -17,8 +11,6 @@ export function VoiceControl() {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
-  const [showErrorDialog, setShowErrorDialog] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioBufferRef = useRef<Blob[]>([]);
   const recordingTimeoutRef = useRef<NodeJS.Timeout>();
@@ -87,8 +79,11 @@ export function VoiceControl() {
       queryClient.invalidateQueries({ queryKey: [`/api/games/${activeGame?.id}`] });
     },
     onError: (error: Error) => {
-      setErrorMessage(error.message);
-      setShowErrorDialog(true);
+      toast({
+        title: "Error al registrar evento",
+        description: error.message,
+        variant: "destructive"
+      });
     }
   });
 
@@ -189,8 +184,11 @@ export function VoiceControl() {
       });
 
     } catch (error: any) {
-      setErrorMessage(error.message);
-      setShowErrorDialog(true);
+      toast({
+        title: "Error al procesar la orden",
+        description: error.message,
+        variant: "destructive"
+      });
     } finally {
       setIsProcessing(false);
     }
@@ -289,66 +287,53 @@ export function VoiceControl() {
   }, []);
 
   return (
-    <>
-      <Card className="h-auto">
-        <div className="p-3 border-b">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold">Control de Voz</h2>
-            <button
-              onClick={toggleRecording}
-              className={`p-2 rounded-full transition-colors ${
-                isRecording
-                  ? "bg-[#C9082A]"
-                  : "bg-[#17408B]"
-              } text-white hover:opacity-90 disabled:opacity-50`}
-              disabled={!activeGame || isProcessing}
-            >
-              {isRecording ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
-            </button>
-          </div>
+    <Card className="h-auto">
+      <div className="p-3 border-b">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold">Control de Voz</h2>
+          <button
+            onClick={toggleRecording}
+            className={`p-2 rounded-full transition-colors ${
+              isRecording
+                ? "bg-[#C9082A]"
+                : "bg-[#17408B]"
+            } text-white hover:opacity-90 disabled:opacity-50`}
+            disabled={!activeGame || isProcessing}
+          >
+            {isRecording ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+          </button>
         </div>
+      </div>
 
-        <div className="p-3 text-sm text-gray-500">
-          {!activeGame ? (
-            "Selecciona un juego activo para usar el control de voz"
-          ) : isRecording ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span>Grabando{isProcessing ? " y procesando..." : "..."}</span>
-                {isProcessing && <div className="animate-spin h-4 w-4 border-2 border-[#C9082A] border-t-transparent rounded-full" />}
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-1.5">
-                <div
-                  className="bg-[#C9082A] h-1.5 rounded-full transition-all duration-100"
-                  style={{
-                    width: isRecording ? "100%" : "0%",
-                    transition: "width 5s linear"
-                  }}
-                />
-              </div>
-              <p>Di comandos como:</p>
-              <ul className="list-disc pl-4">
-                <li>"triple para el jugador 10"</li>
-                <li>"rebote para el número 21"</li>
-                <li>"canasta del 15"</li>
-              </ul>
+      <div className="p-3 text-sm text-gray-500">
+        {!activeGame ? (
+          "Selecciona un juego activo para usar el control de voz"
+        ) : isRecording ? (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span>Grabando{isProcessing ? " y procesando..." : "..."}</span>
+              {isProcessing && <div className="animate-spin h-4 w-4 border-2 border-[#C9082A] border-t-transparent rounded-full" />}
             </div>
-          ) : (
-            "Haz clic en el micrófono para activar el control de voz"
-          )}
-        </div>
-      </Card>
-
-      <Dialog open={showErrorDialog} onOpenChange={setShowErrorDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Error al procesar la orden</DialogTitle>
-          </DialogHeader>
-          <div className="p-4 text-red-600">
-            {errorMessage}
+            <div className="w-full bg-gray-200 rounded-full h-1.5">
+              <div
+                className="bg-[#C9082A] h-1.5 rounded-full transition-all duration-100"
+                style={{
+                  width: isRecording ? "100%" : "0%",
+                  transition: "width 5s linear"
+                }}
+              />
+            </div>
+            <p>Di comandos como:</p>
+            <ul className="list-disc pl-4">
+              <li>"triple para el jugador 10"</li>
+              <li>"rebote para el número 21"</li>
+              <li>"canasta del 15"</li>
+            </ul>
           </div>
-        </DialogContent>
-      </Dialog>
-    </>
+        ) : (
+          "Haz clic en el micrófono para activar el control de voz"
+        )}
+      </div>
+    </Card>
   );
 }
