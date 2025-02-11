@@ -110,7 +110,6 @@ function PlayerManagementDialog({ team, onClose }: PlayerManagementDialogProps) 
         </DialogHeader>
 
         <div className="flex-1 flex flex-col min-h-0">
-          {/* Lista de jugadores con scroll */}
           <ScrollArea className="flex-1 pr-4">
             <div className="space-y-4">
               <div className="space-y-2">
@@ -144,7 +143,6 @@ function PlayerManagementDialog({ team, onClose }: PlayerManagementDialogProps) 
                 )}
               </div>
 
-              {/* Formulario para añadir jugador */}
               <div className="border-t pt-4">
                 <h3 className="font-medium mb-4">Añadir Nuevo Jugador</h3>
                 <AddPlayerForm
@@ -158,7 +156,6 @@ function PlayerManagementDialog({ team, onClose }: PlayerManagementDialogProps) 
           </ScrollArea>
         </div>
 
-        {/* Diálogo de confirmación para eliminar jugador */}
         <DeleteConfirmationDialog
           isOpen={!!deletePlayerConfirm}
           onClose={() => setDeletePlayerConfirm(null)}
@@ -273,7 +270,6 @@ export default function TeamsPage() {
       <div className="container mx-auto px-4 py-8">
         <h1 className="text-2xl font-bold mb-6">Administración de Equipos</h1>
 
-        {/* Formulario para crear equipo */}
         <Card className="p-4 mb-8">
           <form onSubmit={handleSubmit} className="flex gap-4 items-end">
             <div className="flex-1">
@@ -305,7 +301,6 @@ export default function TeamsPage() {
           </form>
         </Card>
 
-        {/* Lista de equipos */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {teams.map((team) => (
             <Card
@@ -344,7 +339,6 @@ export default function TeamsPage() {
           ))}
         </div>
 
-        {/* Diálogo de gestión de jugadores */}
         {selectedTeam && (
           <PlayerManagementDialog
             team={selectedTeam}
@@ -352,7 +346,6 @@ export default function TeamsPage() {
           />
         )}
 
-        {/* Diálogo de confirmación para eliminar equipo */}
         <DeleteConfirmationDialog
           isOpen={!!deleteTeamConfirm}
           onClose={() => setDeleteTeamConfirm(null)}

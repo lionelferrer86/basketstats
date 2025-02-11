@@ -6,7 +6,7 @@ import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 
 interface AddPlayerFormProps {
-  currentTeam: "home" | "away";
+  currentTeam: string; // ID del equipo como string
   teamName: string;
   teamColor: string;
   onClose?: () => void;
