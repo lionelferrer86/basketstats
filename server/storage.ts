@@ -34,6 +34,7 @@ export interface IStorage {
   deletePlayer(id: number): Promise<void>;
   deleteTeam(id: number): Promise<void>;
   getGamePlayers(gameId: number): Promise<GamePlayer[]>;
+  getTeam(id: number): Promise<Team | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -296,12 +297,43 @@ export class DatabaseStorage implements IStorage {
     // Si el juego está iniciando, copiar los jugadores actuales a game_players
     if (status === 'in_progress' && game.status === 'pending') {
       const allPlayers = await this.getPlayers();
-      const homePlayers = allPlayers.filter(p => p.team === game.homeTeamId.toString());
-      const awayPlayers = allPlayers.filter(p => p.team === game.awayTeamId.toString());
+      const homeTeam = await this.getTeam(game.homeTeamId);
+      const awayTeam = await this.getTeam(game.awayTeamId);
+
+      if (!homeTeam || !awayTeam) {
+        throw new Error("No se encontraron los equipos del partido");
+      }
+
+      const homePlayers = allPlayers.filter(p => p.team === homeTeam.id.toString());
+      const awayPlayers = allPlayers.filter(p => p.team === awayTeam.id.toString());
 
       // Crear game_players para todos los jugadores activos
       for (const player of [...homePlayers, ...awayPlayers]) {
-        await this.getOrCreateGamePlayer(player.id, gameId);
+        const [existingGamePlayer] = await db
+          .select()
+          .from(gamePlayers)
+          .where(and(
+            eq(gamePlayers.gameId, gameId),
+            eq(gamePlayers.originalPlayerId, player.id)
+          ));
+
+        if (!existingGamePlayer) {
+          await db
+            .insert(gamePlayers)
+            .values({
+              gameId,
+              originalPlayerId: player.id,
+              name: player.name,
+              number: player.number,
+              team: player.team,
+              points: 0,
+              twoPointShots: 0,
+              threePointShots: 0,
+              rebounds: 0,
+              assists: 0,
+              fouls: 0
+            });
+        }
       }
     }
 
@@ -368,6 +400,13 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(gamePlayers)
       .where(eq(gamePlayers.gameId, gameId));
+  }
+  async getTeam(id: number): Promise<Team | undefined> {
+    const [team] = await db
+      .select()
+      .from(teams)
+      .where(eq(teams.id, id));
+    return team;
   }
 }
 

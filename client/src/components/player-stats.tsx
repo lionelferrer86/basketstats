@@ -84,11 +84,8 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
     enabled: !!gameId,
   });
 
-  // Use game players if we're in a game context, otherwise use regular players
-  const allPlayers = gameId ? gamePlayers : players;
-
   // Filter players by team
-  const displayPlayers = allPlayers.filter(p => {
+  const displayPlayers = (gameId ? gamePlayers : players).filter(p => {
     if (gameId && teamId) {
       return p.team === teamId.toString();
     }
