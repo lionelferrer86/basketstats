@@ -11,20 +11,25 @@ import AudioRecorder from 'audio-recorder-polyfill';
 // Configurar el polyfill para navegadores que no soporten MediaRecorder
 window.MediaRecorder = AudioRecorder;
 
+const SILENCE_THRESHOLD = -50; // dB
+const SILENCE_DURATION = 1500; // ms
+
 export function VoiceControl() {
   const [isRecording, setIsRecording] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const silenceStartRef = useRef<number | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const { toast } = useToast();
   const { teamNames, selectedTeams } = useTeamNames();
 
-  // Obtener el juego activo
+  // Get active game
   const { data: games = [] } = useQuery<Game[]>({
     queryKey: ["/api/games"],
   });
 
-  // Encontrar el juego activo basado en los equipos seleccionados
   const activeGame = games.find(
     g => 
       (g.homeTeamId === selectedTeams.home && g.awayTeamId === selectedTeams.away) &&
@@ -96,7 +101,6 @@ export function VoiceControl() {
         throw new Error("No se pudo transcribir el audio");
       }
 
-      // Interpretar el comando transcrito
       console.log("Enviando comando para interpretación:", transcription.text);
       const interpretResponse = await fetch("/api/interpret-command", {
         method: "POST",
@@ -124,7 +128,6 @@ export function VoiceControl() {
         throw new Error("La interpretación no contiene toda la información necesaria");
       }
 
-      // Usar la misma estructura de evento que los botones
       await addEvent.mutateAsync({
         playerId: interpretation.playerId,
         team: interpretation.team,
@@ -148,10 +151,43 @@ export function VoiceControl() {
     }
   };
 
+  const checkForSilence = () => {
+    if (!analyserRef.current) return;
+
+    const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+    analyserRef.current.getByteFrequencyData(dataArray);
+
+    // Calcular el volumen promedio
+    const average = dataArray.reduce((acc, value) => acc + value, 0) / dataArray.length;
+    const dB = 20 * Math.log10(average / 255);
+
+    if (dB < SILENCE_THRESHOLD) {
+      if (!silenceStartRef.current) {
+        silenceStartRef.current = Date.now();
+      } else if (Date.now() - silenceStartRef.current > SILENCE_DURATION) {
+        stopRecording();
+        return;
+      }
+    } else {
+      silenceStartRef.current = null;
+    }
+
+    if (isRecording) {
+      requestAnimationFrame(checkForSilence);
+    }
+  };
+
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       setHasPermission(true);
+
+      // Configurar el análisis de audio
+      audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      analyserRef.current = audioContextRef.current.createAnalyser();
+      const source = audioContextRef.current.createMediaStreamSource(stream);
+      source.connect(analyserRef.current);
+      analyserRef.current.fftSize = 2048;
 
       const mediaRecorder = new MediaRecorder(stream, {
         mimeType: 'audio/webm'
@@ -166,12 +202,19 @@ export function VoiceControl() {
       mediaRecorder.onstop = async () => {
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         audioChunksRef.current = [];
+
+        if (audioContextRef.current) {
+          audioContextRef.current.close();
+          audioContextRef.current = null;
+        }
+
         await processAudioCommand(audioBlob);
       };
 
       mediaRecorderRef.current = mediaRecorder;
       mediaRecorderRef.current.start();
       setIsRecording(true);
+      requestAnimationFrame(checkForSilence);
 
       toast({ 
         title: "Control de voz activado",
@@ -193,6 +236,7 @@ export function VoiceControl() {
       mediaRecorderRef.current.stop();
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
+      silenceStartRef.current = null;
       toast({ title: "Procesando comando de voz..." });
     }
   };
@@ -215,10 +259,12 @@ export function VoiceControl() {
   };
 
   useEffect(() => {
-    // Limpiar al desmontar
     return () => {
       if (mediaRecorderRef.current && isRecording) {
         mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+      }
+      if (audioContextRef.current) {
+        audioContextRef.current.close();
       }
     };
   }, []);
@@ -230,9 +276,11 @@ export function VoiceControl() {
           <h2 className="text-lg font-bold">Control de Voz</h2>
           <button
             onClick={toggleRecording}
-            className={`p-2 rounded-full ${
-              isRecording ? "bg-[#C9082A]" : "bg-[#17408B]"
-            } text-white hover:opacity-90 transition-opacity disabled:opacity-50`}
+            className={`p-2 rounded-full transition-all duration-200 ${
+              isRecording 
+                ? "bg-[#C9082A] animate-pulse" 
+                : "bg-[#17408B]"
+            } text-white hover:opacity-90 disabled:opacity-50`}
             disabled={!activeGame}
           >
             {isRecording ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
