@@ -45,7 +45,7 @@ export default function GameView() {
 
         setSelectedTeams({
           home: homeTeam.id,
-          away: homeTeam.id
+          away: awayTeam.id 
         });
       }
     }
