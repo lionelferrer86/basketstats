@@ -61,9 +61,25 @@ export default function GameView() {
     return <div className="p-8 text-center">Error: No se encontró el partido</div>;
   }
 
-  // Find the teams
-  const homeTeam = teams.find(t => Number(t.id) === Number(currentGame.homeTeamId));
-  const awayTeam = teams.find(t => Number(t.id) === Number(currentGame.awayTeamId));
+  // Debug log to check values and types
+  console.log('Debug values:', {
+    currentGame: {
+      id: currentGame.id,
+      homeTeamId: currentGame.homeTeamId,
+      awayTeamId: currentGame.awayTeamId,
+      typeHomeTeamId: typeof currentGame.homeTeamId,
+      typeAwayTeamId: typeof currentGame.awayTeamId
+    },
+    teams: teams.map(t => ({
+      id: t.id,
+      typeId: typeof t.id,
+      name: t.name
+    }))
+  });
+
+  // Find the teams (using strict equality)
+  const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
+  const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
 
   // Show error if teams are not found
   if (!homeTeam || !awayTeam) {
@@ -83,12 +99,12 @@ export default function GameView() {
 
   // Filter players based on team IDs and ensure they have required data
   const homePlayers = gamePlayers
-    .filter(p => Number(p.team) === Number(currentGame.homeTeamId))
+    .filter(p => p.team === currentGame.homeTeamId.toString())
     .filter(p => p.name && p.number)
     .sort((a, b) => a.number - b.number);
 
   const awayPlayers = gamePlayers
-    .filter(p => Number(p.team) === Number(currentGame.awayTeamId))
+    .filter(p => p.team === currentGame.awayTeamId.toString())
     .filter(p => p.name && p.number)
     .sort((a, b) => a.number - b.number);
 
