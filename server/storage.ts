@@ -172,7 +172,33 @@ export class DatabaseStorage implements IStorage {
       } else if (event.eventType.toLowerCase().includes('falta')) {
         const updatedPlayer = await this.updatePlayerStats(player.id, undefined, undefined, undefined, undefined, undefined, 1);
         const numFaltas = updatedPlayer.fouls;
-        eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
+
+        // Actualizar faltas colectivas del cuarto
+        if (isHome) {
+          const [updatedGame] = await db
+            .update(games)
+            .set({ homeFoulsInQuarter: game.homeFoulsInQuarter + 1 })
+            .where(eq(games.id, game.id))
+            .returning();
+
+          if (updatedGame.homeFoulsInQuarter === 5) {
+            eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''}) - ¡EQUIPO EN BONUS!`;
+          } else {
+            eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
+          }
+        } else {
+          const [updatedGame] = await db
+            .update(games)
+            .set({ awayFoulsInQuarter: game.awayFoulsInQuarter + 1 })
+            .where(eq(games.id, game.id))
+            .returning();
+
+          if (updatedGame.awayFoulsInQuarter === 5) {
+            eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''}) - ¡EQUIPO EN BONUS!`;
+          } else {
+            eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
+          }
+        }
       } else {
         eventType += event.eventType;
       }
@@ -221,7 +247,9 @@ export class DatabaseStorage implements IStorage {
         ...game,
         homeScore: 0,
         awayScore: 0,
-        status: game.status || 'pending'
+        status: game.status || 'pending',
+        homeFoulsInQuarter: 0,
+        awayFoulsInQuarter: 0
       })
       .returning();
 
@@ -395,7 +423,12 @@ export class DatabaseStorage implements IStorage {
   async updateGameQuarter(gameId: number, quarter: number): Promise<Game> {
     const [game] = await db
       .update(games)
-      .set({ quarter })
+      .set({ 
+        quarter,
+        // Reiniciar faltas colectivas al cambiar de cuarto
+        homeFoulsInQuarter: 0,
+        awayFoulsInQuarter: 0
+      })
       .where(eq(games.id, gameId))
       .returning();
 
