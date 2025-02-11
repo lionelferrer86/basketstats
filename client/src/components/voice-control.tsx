@@ -32,7 +32,7 @@ export function VoiceControl() {
   );
 
   const addEvent = useMutation({
-    mutationFn: async (event: { playerId: number; eventType: string; points?: number; rebounds?: number; assists?: number; team?: string }) => {
+    mutationFn: async (event: { playerId: number; eventType: string; points?: number; rebounds?: number; assists?: number; team: string }) => {
       if (!activeGame) {
         throw new Error("No hay un juego activo");
       }
@@ -43,21 +43,20 @@ export function VoiceControl() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...event,
-          team: event.team || selectedTeams.home?.toString(),
           gameId: activeGame.id
         }),
       });
+
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || "Error al registrar evento");
       }
-      const response = await res.json();
-      console.log("Respuesta del servidor:", response);
-      return response;
+      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/players"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/games/${activeGame?.id}`] });
       toast({ title: "Evento registrado correctamente" });
     },
     onError: (error: Error) => {
@@ -71,13 +70,11 @@ export function VoiceControl() {
 
   const processAudioCommand = async (audioBlob: Blob) => {
     try {
-      // Crear un FormData con el archivo de audio
       const formData = new FormData();
       formData.append('file', audioBlob, 'audio.webm');
       formData.append('model', 'whisper-1');
 
       console.log("Enviando audio a OpenAI para transcripción...");
-      // Enviar el audio a OpenAI para transcripción
       const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
         method: 'POST',
         headers: {
@@ -123,12 +120,19 @@ export function VoiceControl() {
         throw new Error("No se pudo interpretar el comando de voz");
       }
 
-      if (!interpretation.playerId || !interpretation.team) {
-        throw new Error("La interpretación no contiene la información necesaria del jugador");
+      if (!interpretation.playerId || !interpretation.team || !interpretation.eventType) {
+        throw new Error("La interpretación no contiene toda la información necesaria");
       }
 
-      console.log("Ejecutando addEvent.mutate con:", interpretation);
-      await addEvent.mutateAsync(interpretation);
+      // Usar la misma estructura de evento que los botones
+      await addEvent.mutateAsync({
+        playerId: interpretation.playerId,
+        team: interpretation.team,
+        eventType: interpretation.eventType,
+        points: interpretation.points,
+        rebounds: interpretation.rebounds,
+        assists: interpretation.assists
+      });
 
       toast({ 
         title: "Comando procesado correctamente",

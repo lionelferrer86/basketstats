@@ -21,30 +21,41 @@ const openai = new OpenAI({
             Analiza el comando y extrae:
             1. El número del jugador
             2. El equipo del jugador (home/away)
-            3. El tipo de acción (puntos, rebote, asistencia o falta)
-            4. La cantidad de puntos (si es una anotación)
+            3. El tipo de acción y sus valores
 
             REGLAS:
-            - Si el comando menciona "canasta", "anotación", "punto", "puntos" o similares, es una acción de puntos
-            - Si dice "dos", "2", "tres", "3", son esos puntos respectivamente
-            - Si no especifica puntos en una canasta, asume 2 puntos
-            - Si dice "rebote", "atrapó", "capturó" o similar, es una acción de rebote
-            - Si dice "asistencia", "pase", "asiste" o similar, es una acción de asistencia
-            - Si dice "falta", "foul" o similar, es una acción de falta
+            - Para puntos:
+              * Si menciona "canasta", "anotación", "punto", "puntos" o similares
+              * eventType debe ser "Anotación de X puntos" donde X es 2 o 3
+              * Incluir "points" con el valor numérico (2 o 3)
+
+            - Para rebotes:
+              * Si dice "rebote", "atrapó", "capturó" o similar
+              * eventType debe ser "Capturó un rebote"
+              * Incluir "rebounds": 1
+
+            - Para asistencias:
+              * Si dice "asistencia", "pase", "asiste" o similar
+              * eventType debe ser "Dio una asistencia"
+              * Incluir "assists": 1
+
+            - Para faltas:
+              * Si dice "falta", "foul" o similar
+              * eventType debe ser "falta"
+              * No requiere valor adicional
+
             - El número del jugador puede aparecer como "número X", "el X", "#X", "jugador X" o solo "X"
-            - Extrae el número del jugador incluso si está escrito con palabras
             - El equipo debe ser reconocido con las siguientes palabras clave:
-              * "home" (equipo local): "${teamNames.home}", "la barba", "local", "locales", "casa"
-              * "away" (equipo visitante): "${teamNames.away}", "visitante", "visitantes"
-            - Si no se menciona explícitamente el equipo, NO asumas uno por defecto
+              * "home": "${teamNames.home}", "local", "locales", "casa"
+              * "away": "${teamNames.away}", "visitante", "visitantes"
             - Si no puedes identificar claramente la acción o el jugador, devuelve null
 
             EJEMPLOS:
             "tres puntos para el jugador 10" -> { "playerId": 10, "team": "home", "eventType": "Anotación de 3 puntos", "points": 3 }
             "rebote para el número 21" -> { "playerId": 21, "team": "home", "eventType": "Capturó un rebote", "rebounds": 1 }
             "canasta del 15" -> { "playerId": 15, "team": "home", "eventType": "Anotación de 2 puntos", "points": 2 }
-            "asistencia del jugador once" -> { "playerId": 11, "team": "home", "eventType": "Dio una asistencia", "assists": 1 }
-            "falta del 22" -> { "playerId": 22, "team": "home", "eventType": "falta", "fouls": 1 }
+            "asistencia del jugador 11" -> { "playerId": 11, "team": "home", "eventType": "Dio una asistencia", "assists": 1 }
+            "falta del 22" -> { "playerId": 22, "team": "home", "eventType": "falta" }
 
             Responde SOLO con el JSON, sin texto adicional.`
           },
