@@ -1,16 +1,28 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card } from "@/components/ui/card";
 import type { Team, Game } from "@shared/schema";
 import { CreateGameForm } from "@/components/create-game-form";
-import { Eye } from "lucide-react";
+import { Eye, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 
 export default function GamesPage() {
   const [, navigate] = useLocation();
+  const { toast } = useToast();
+  const [deleteGameId, setDeleteGameId] = useState<number | null>(null);
 
   const { data: teams = [] } = useQuery<Team[]>({
     queryKey: ["/api/teams"],
@@ -18,6 +30,32 @@ export default function GamesPage() {
 
   const { data: games = [] } = useQuery<Game[]>({
     queryKey: ["/api/games"],
+  });
+
+  const deleteGame = useMutation({
+    mutationFn: async (gameId: number) => {
+      const res = await fetch(`/api/games/${gameId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games"] });
+      toast({ title: "Partido eliminado correctamente" });
+      setDeleteGameId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al eliminar el partido",
+        description: error.message,
+        variant: "destructive",
+      });
+      setDeleteGameId(null);
+    },
   });
 
   const getTeamName = (teamId: number) => {
@@ -85,17 +123,48 @@ export default function GamesPage() {
                 <div className="font-bold">{getTeamName(game.awayTeamId)}</div>
               </div>
 
-              <Button
-                onClick={() => navigate(`/games/${game.id}`)}
-                className="w-full"
-                variant="outline"
-              >
-                <Eye className="w-4 h-4 mr-2" />
-                Ver Partido
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => navigate(`/games/${game.id}`)}
+                  className="flex-1"
+                  variant="outline"
+                >
+                  <Eye className="w-4 h-4 mr-2" />
+                  Ver Partido
+                </Button>
+                <Button
+                  onClick={() => setDeleteGameId(game.id)}
+                  variant="outline"
+                  className="hover:bg-red-100 hover:text-red-600"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
             </Card>
           ))}
         </div>
+
+        <Dialog open={!!deleteGameId} onOpenChange={(open) => !open && setDeleteGameId(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Eliminar Partido</DialogTitle>
+              <DialogDescription>
+                ¿Estás seguro de que deseas eliminar este partido? Esta acción no se puede deshacer.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDeleteGameId(null)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => deleteGameId && deleteGame.mutate(deleteGameId)}
+              >
+                Eliminar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
