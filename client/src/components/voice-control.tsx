@@ -11,9 +11,9 @@ import AudioRecorder from 'audio-recorder-polyfill';
 // Configurar el polyfill para navegadores que no soporten MediaRecorder
 window.MediaRecorder = AudioRecorder;
 
-const SILENCE_THRESHOLD = -40; // dB (menos restrictivo)
-const SILENCE_DURATION = 750; // ms (más rápido)
-const MIN_RECORDING_DURATION = 300; // ms (permitir grabaciones más cortas)
+const SILENCE_THRESHOLD = -35; // dB (menos restrictivo)
+const SILENCE_DURATION = 500; // ms (más rápido)
+const MIN_RECORDING_DURATION = 200; // ms (grabaciones muy cortas)
 
 export function VoiceControl() {
   const [isRecording, setIsRecording] = useState(false);
@@ -91,6 +91,42 @@ export function VoiceControl() {
     }
   });
 
+  const simulateButtonClick = (playerId: number, team: string, action: string) => {
+    // Encontrar el botón correspondiente y simultar el click
+    const playerCard = document.querySelector(`[data-player-id="${playerId}"][data-team="${team}"]`);
+    if (!playerCard) {
+      throw new Error(`No se encontró el jugador ${playerId}`);
+    }
+
+    let buttonText = '';
+    switch (action) {
+      case "Anotación de 3 puntos":
+        buttonText = '+3';
+        break;
+      case "Anotación de 2 puntos":
+        buttonText = '+2';
+        break;
+      case "Capturó un rebote":
+        buttonText = 'REB';
+        break;
+      case "Dio una asistencia":
+        buttonText = 'AST';
+        break;
+      case "falta":
+        buttonText = 'FALTA';
+        break;
+      default:
+        throw new Error('Acción no reconocida');
+    }
+
+    const button = playerCard.querySelector(`button:contains('${buttonText}')`);
+    if (!button) {
+      throw new Error(`No se encontró el botón para la acción ${action}`);
+    }
+
+    button.click();
+  };
+
   const processAudioCommand = async (audioBlob: Blob) => {
     try {
       const formData = new FormData();
@@ -146,60 +182,14 @@ export function VoiceControl() {
         throw new Error("La interpretación no contiene toda la información necesaria");
       }
 
-      // Buscar el jugador en la lista de jugadores del juego actual
-      const players = await queryClient.fetchQuery({ 
-        queryKey: [`/api/games/${activeGame?.id}/players`]
-      });
-
-      const player = players.find(p => 
-        p.number === interpretation.playerId && 
-        p.team === interpretation.team
+      // Simular el click en el botón correspondiente
+      await simulateButtonClick(
+        interpretation.playerId,
+        interpretation.team,
+        interpretation.eventType
       );
 
-      if (!player) {
-        throw new Error(`No se encontró el jugador número ${interpretation.playerId}`);
-      }
-
-      // Emular la misma estructura que usan los botones
-      await addEvent.mutateAsync({
-        player: {
-          id: player.id,
-          team: interpretation.team
-        },
-        eventType: interpretation.eventType,
-        points: interpretation.points,
-        rebounds: interpretation.rebounds,
-        assists: interpretation.assists
-      });
-
-      // Generar mensaje descriptivo basado en el tipo de evento
-      let description = "";
-      const teamName = interpretation.team === "home" ? teamNames.home : teamNames.away;
-
-      switch (interpretation.eventType) {
-        case "Anotación de 3 puntos":
-          description = `Se anotaron 3 puntos para ${player.name} del equipo ${teamName}`;
-          break;
-        case "Anotación de 2 puntos":
-          description = `Se anotaron 2 puntos para ${player.name} del equipo ${teamName}`;
-          break;
-        case "Capturó un rebote":
-          description = `Se registró un rebote para ${player.name} del equipo ${teamName}`;
-          break;
-        case "Dio una asistencia":
-          description = `Se registró una asistencia para ${player.name} del equipo ${teamName}`;
-          break;
-        case "falta":
-          description = `Se registró una falta para ${player.name} del equipo ${teamName}`;
-          break;
-        default:
-          description = `Se registró la acción para ${player.name} del equipo ${teamName}`;
-      }
-
-      toast({ 
-        title: "Comando procesado correctamente",
-        description
-      });
+      // El mensaje de éxito vendrá del propio botón al ser clickeado
     } catch (error: any) {
       console.error("Error procesando el comando de voz:", error);
       toast({
@@ -208,7 +198,6 @@ export function VoiceControl() {
         variant: "destructive"
       });
     } finally {
-      // Asegurar que la grabación se detenga y el estado se limpie
       if (mediaRecorderRef.current && isRecording) {
         mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
         setIsRecording(false);

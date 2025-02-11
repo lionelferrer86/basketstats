@@ -168,6 +168,8 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
                     ? "bg-yellow-50 border-yellow-200"
                     : ""
                 }`}
+                data-player-id={player.number}
+                data-team={player.team}
               >
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
