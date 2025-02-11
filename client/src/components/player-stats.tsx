@@ -18,6 +18,7 @@ import { useTeamNames } from "@/contexts/TeamContext";
 interface PlayerStatsProps {
   players: Player[];
   gameId?: number;
+  teamId?: number;
 }
 
 function StatsDialog({ player, isOpen, onClose }: {
@@ -66,7 +67,7 @@ function StatsDialog({ player, isOpen, onClose }: {
   );
 }
 
-export function PlayerStats({ players, gameId }: PlayerStatsProps) {
+export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   const { toast } = useToast();
   const [selectedPlayer, setSelectedPlayer] = useState<Player | GamePlayer | null>(null);
   const MAX_FOULS = 5;
@@ -84,7 +85,15 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
   });
 
   // Use game players if we're in a game context, otherwise use regular players
-  const displayPlayers = gameId ? gamePlayers : players;
+  const allPlayers = gameId ? gamePlayers : players;
+
+  // Filter players by team
+  const displayPlayers = allPlayers.filter(p => {
+    if (gameId && teamId) {
+      return p.team === teamId.toString();
+    }
+    return p.team === selectedTeams.home?.toString() || p.team === selectedTeams.away?.toString();
+  });
 
   // Find active game based on selected teams or gameId
   const activeGame = gameId 

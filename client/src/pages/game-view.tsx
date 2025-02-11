@@ -43,7 +43,7 @@ export default function GameView() {
 
         setSelectedTeams({
           home: homeTeam.id,
-          away: homeTeam.id
+          away: awayTeam.id
         });
       }
     }
@@ -82,6 +82,7 @@ export default function GameView() {
               <PlayerStats
                 players={players || []}
                 gameId={currentGame.id}
+                teamId={currentGame.homeTeamId}
               />
             </div>
 
@@ -91,6 +92,7 @@ export default function GameView() {
               <PlayerStats
                 players={players || []}
                 gameId={currentGame.id}
+                teamId={currentGame.awayTeamId}
               />
             </div>
           </div>
