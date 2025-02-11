@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Mic, MicOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -6,14 +6,16 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useTeamNames } from "@/contexts/TeamContext";
 import type { Game } from "@shared/schema";
+import AudioRecorder from 'audio-recorder-polyfill';
+
+// Configurar el polyfill para navegadores que no soporten MediaRecorder
+window.MediaRecorder = AudioRecorder;
 
 export function VoiceControl() {
-  const [isListening, setIsListening] = useState(false);
-  const [recognition, setRecognition] = useState<any>(null);
+  const [isRecording, setIsRecording] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
-  const [isReconnecting, setIsReconnecting] = useState(false);
-  const retryCountRef = useRef(0);
-  const maxRetries = 3;
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
   const { toast } = useToast();
   const { teamNames, selectedTeams } = useTeamNames();
 
@@ -64,190 +66,108 @@ export function VoiceControl() {
     }
   });
 
-  const interpretCommand = useMutation({
-    mutationFn: async (command: string) => {
-      const res = await fetch("/api/interpret-command", {
+  const processAudioCommand = async (audioBlob: Blob) => {
+    try {
+      // Crear un FormData con el archivo de audio
+      const formData = new FormData();
+      formData.append('file', audioBlob, 'audio.webm');
+      formData.append('model', 'whisper-1');
+
+      // Enviar el audio a OpenAI para transcripción
+      const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${import.meta.env.VITE_OPENAI_API_KEY}`,
+        },
+        body: formData
+      });
+
+      if (!response.ok) {
+        throw new Error('Error al transcribir el audio');
+      }
+
+      const transcription = await response.json();
+      console.log("Transcripción:", transcription);
+
+      // Interpretar el comando transcrito
+      const interpretResponse = await fetch("/api/interpret-command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
-          command,
+          command: transcription.text,
           teamNames 
         }),
       });
-      if (!res.ok) {
-        const error = await res.json();
+
+      if (!interpretResponse.ok) {
+        const error = await interpretResponse.json();
         throw new Error(error.message);
       }
-      return res.json();
-    },
-    onSuccess: (data) => {
-      if (data) {
-        addEvent.mutate(data);
+
+      const interpretation = await interpretResponse.json();
+      if (interpretation) {
+        addEvent.mutate(interpretation);
       }
-    },
-    onError: (error: Error) => {
+    } catch (error: any) {
+      console.error("Error procesando el comando de voz:", error);
       toast({
-        title: "Error al interpretar el comando",
+        title: "Error al procesar el comando de voz",
         description: error.message,
         variant: "destructive"
       });
     }
-  });
+  };
 
-  // Verificar permisos del micrófono
-  const checkMicrophonePermission = async () => {
+  const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach(track => track.stop());
       setHasPermission(true);
-      return true;
-    } catch (error) {
-      console.error("Error al verificar permisos del micrófono:", error);
-      setHasPermission(false);
-      return false;
-    }
-  };
 
-  const initializeRecognition = () => {
-    if (!("webkitSpeechRecognition" in window)) {
-      throw new Error("Tu navegador no soporta el reconocimiento de voz");
-    }
-
-    const SpeechRecognition = (window as any).webkitSpeechRecognition;
-    const recognition = new SpeechRecognition();
-
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.lang = 'es-ES';
-
-    recognition.onstart = () => {
-      console.log("Reconocimiento de voz iniciado");
-      setIsListening(true);
-      retryCountRef.current = 0; // Reiniciar contador de intentos al iniciar exitosamente
-      setIsReconnecting(false);
-    };
-
-    recognition.onresult = (event: { results: SpeechRecognitionResultList }) => {
-      console.log("Resultado recibido:", event);
-      const results = Array.from(event.results);
-      if (results.length > 0) {
-        const lastResult = results[results.length - 1];
-        if (lastResult.isFinal) {
-          const command = lastResult[0].transcript.trim();
-          console.log("Comando recibido:", command);
-
-          if (command) {
-            interpretCommand.mutate(command);
-          }
-        }
-      }
-    };
-
-    recognition.onerror = (event: { error: string }) => {
-      console.error("Error en reconocimiento:", event);
-      let errorMessage = "Hubo un problema al capturar el audio";
-
-      switch (event.error) {
-        case 'not-allowed':
-          errorMessage = "No se otorgaron permisos para el micrófono";
-          setIsListening(false);
-          break;
-        case 'no-speech':
-          errorMessage = "No se detectó ningún comando de voz";
-          setIsListening(false);
-          break;
-        case 'audio-capture':
-          errorMessage = "No se pudo acceder al micrófono";
-          setIsListening(false);
-          break;
-        case 'network':
-          retryCountRef.current += 1;
-          if (retryCountRef.current <= maxRetries) {
-            errorMessage = `Error de red al procesar el audio. Intento ${retryCountRef.current} de ${maxRetries}...`;
-            setIsReconnecting(true);
-            // Intentar reiniciar el reconocimiento después de un error de red con delay progresivo
-            setTimeout(() => {
-              if (recognition) {
-                try {
-                  recognition.start();
-                } catch (error) {
-                  console.error("Error al reiniciar el reconocimiento:", error);
-                  setIsListening(false);
-                  setIsReconnecting(false);
-                }
-              }
-            }, 2000 * retryCountRef.current); // Incrementar el delay con cada intento
-          } else {
-            errorMessage = "Se alcanzó el límite de intentos de reconexión. Por favor, intenta de nuevo más tarde.";
-            setIsListening(false);
-            setIsReconnecting(false);
-          }
-          break;
-        default:
-          errorMessage = `Error: ${event.error}`;
-          setIsListening(false);
-      }
-
-      toast({
-        title: "Error en el reconocimiento de voz",
-        description: errorMessage,
-        variant: "destructive"
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType: 'audio/webm'
       });
-    };
 
-    recognition.onend = () => {
-      console.log("Reconocimiento de voz finalizado");
-      if (!isReconnecting) {
-        setIsListening(false);
-      }
-    };
-
-    return recognition;
-  };
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const setupRecognition = async () => {
-        try {
-          // Verificar permisos del micrófono
-          const hasPermission = await checkMicrophonePermission();
-          if (!hasPermission) {
-            throw new Error("No se otorgaron permisos para el micrófono");
-          }
-
-          const recognition = initializeRecognition();
-          setRecognition(recognition);
-        } catch (error: any) {
-          console.error("Error al inicializar el reconocimiento de voz:", error);
-          toast({
-            title: "Error de inicialización",
-            description: error.message || "No se pudo inicializar el reconocimiento de voz",
-            variant: "destructive"
-          });
-          setIsListening(false);
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
         }
       };
 
-      setupRecognition();
-    }
+      mediaRecorder.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        audioChunksRef.current = [];
+        await processAudioCommand(audioBlob);
+      };
 
-    return () => {
-      if (recognition) {
-        recognition.stop();
-      }
-    };
-  }, []);
+      mediaRecorderRef.current = mediaRecorder;
+      mediaRecorderRef.current.start();
+      setIsRecording(true);
 
-  const toggleListening = async () => {
-    if (!recognition) {
+      toast({ 
+        title: "Control de voz activado",
+        description: `Di por ejemplo:\n- 'tres puntos para el 22 de ${teamNames.home}'\n- 'el 5 de ${teamNames.away} hace una canasta'\n- 'rebote para el 22 de ${teamNames.home}'`
+      });
+    } catch (error: any) {
+      console.error("Error al iniciar la grabación:", error);
+      setHasPermission(false);
       toast({
-        title: "El reconocimiento de voz no está disponible",
-        description: "Tu navegador no soporta esta funcionalidad o no se ha podido inicializar",
+        title: "Error al activar el micrófono",
+        description: error.message,
         variant: "destructive"
       });
-      return;
     }
+  };
 
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+      setIsRecording(false);
+      toast({ title: "Procesando comando de voz..." });
+    }
+  };
+
+  const toggleRecording = async () => {
     if (!activeGame) {
       toast({
         title: "No hay un juego activo",
@@ -257,35 +177,21 @@ export function VoiceControl() {
       return;
     }
 
-    try {
-      if (isListening) {
-        recognition.stop();
-        toast({ title: "Control de voz desactivado" });
-      } else {
-        // Verificar permisos antes de iniciar
-        const hasPermission = await checkMicrophonePermission();
-        if (!hasPermission) {
-          throw new Error("No se otorgaron permisos para el micrófono");
-        }
-
-        retryCountRef.current = 0; // Reiniciar contador de intentos
-        recognition.start();
-        toast({ 
-          title: "Control de voz activado",
-          description: `Puedes decir:\n- 'tres puntos para el 22 de ${teamNames.home}'\n- 'el 5 de ${teamNames.away} hace una canasta'\n- 'rebote para el 22 de ${teamNames.home}'`
-        });
-      }
-    } catch (error: any) {
-      console.error("Error al toggle reconocimiento:", error);
-      toast({
-        title: "Error al activar/desactivar el reconocimiento",
-        description: error.message || "Hubo un problema con el control de voz",
-        variant: "destructive"
-      });
-      setIsListening(false);
-      setIsReconnecting(false);
+    if (isRecording) {
+      stopRecording();
+    } else {
+      await startRecording();
     }
   };
+
+  useEffect(() => {
+    // Limpiar al desmontar
+    return () => {
+      if (mediaRecorderRef.current && isRecording) {
+        mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, []);
 
   return (
     <Card className="h-auto">
@@ -293,24 +199,25 @@ export function VoiceControl() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">Control de Voz</h2>
           <button
-            onClick={toggleListening}
+            onClick={toggleRecording}
             className={`p-2 rounded-full ${
-              isListening ? "bg-[#C9082A]" : "bg-[#17408B]"
-            } text-white hover:opacity-90 transition-opacity`}
-            disabled={isReconnecting}
+              isRecording ? "bg-[#C9082A]" : "bg-[#17408B]"
+            } text-white hover:opacity-90 transition-opacity disabled:opacity-50`}
+            disabled={!activeGame}
           >
-            {isListening ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+            {isRecording ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
       <div className="p-3 text-sm text-gray-500">
-        {isListening 
-          ? isReconnecting
-            ? "Reconectando el servicio de voz..."
-            : `Escuchando... Di por ejemplo:\n'3 puntos para el 22 de ${teamNames.home}' o 'rebote para el 22 de ${teamNames.away}'`
-          : "Haz clic en el micrófono para activar el control de voz"
-        }
+        {!activeGame ? (
+          "Selecciona un juego activo para usar el control de voz"
+        ) : isRecording ? (
+          `Grabando... Di por ejemplo:\n'3 puntos para el 22 de ${teamNames.home}' o 'rebote para el 22 de ${teamNames.away}'`
+        ) : (
+          "Haz clic en el micrófono para activar el control de voz"
+        )}
       </div>
     </Card>
   );
