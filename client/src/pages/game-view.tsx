@@ -68,8 +68,10 @@ export default function GameView() {
   // Show error if teams are not found
   if (!homeTeam || !awayTeam) {
     console.error('Teams not found:', {
+      currentGame,
       homeTeamId: currentGame.homeTeamId,
       awayTeamId: currentGame.awayTeamId,
+      teams,
       availableTeams: teams.map(t => ({ id: t.id, name: t.name }))
     });
     return <div className="p-8 text-center">Error: No se encontraron los equipos</div>;
