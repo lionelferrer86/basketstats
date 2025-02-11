@@ -50,7 +50,7 @@ export class DatabaseStorage implements IStorage {
         .from(players)
         .where(and(
           eq(players.number, id),
-          eq(players.team, team === 'home' ? '1' : '2')
+          eq(players.team, parseInt(team)) // Convertir el ID del equipo a número
         ));
       return player;
     }
@@ -84,7 +84,7 @@ export class DatabaseStorage implements IStorage {
         originalPlayerId: player.id,
         name: player.name,
         number: player.number,
-        team: player.team,
+        team: player.team, // Ya es un número entero
         points: 0,
         twoPointShots: 0,
         threePointShots: 0,
@@ -103,7 +103,7 @@ export class DatabaseStorage implements IStorage {
       .from(players)
       .where(and(
         eq(players.number, player.number),
-        eq(players.team, player.team)
+        eq(players.team, parseInt(player.team.toString())) // Asegurar que team sea número
       ));
 
     if (existingPlayers.length > 0) {
@@ -114,6 +114,7 @@ export class DatabaseStorage implements IStorage {
       .insert(players)
       .values({
         ...player,
+        team: parseInt(player.team.toString()), // Asegurar que team sea número
         points: 0,
         twoPointShots: 0,
         threePointShots: 0,

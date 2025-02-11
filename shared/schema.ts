@@ -13,7 +13,22 @@ export const players = pgTable("players", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   number: integer("number").notNull(),
-  team: text("team").notNull(),
+  team: integer("team").notNull(),
+  points: integer("points").default(0).notNull(),
+  twoPointShots: integer("two_point_shots").default(0).notNull(),
+  threePointShots: integer("three_point_shots").default(0).notNull(),
+  rebounds: integer("rebounds").default(0).notNull(),
+  assists: integer("assists").default(0).notNull(),
+  fouls: integer("fouls").default(0).notNull(),
+});
+
+export const gamePlayers = pgTable("game_players", {
+  id: serial("id").primaryKey(),
+  gameId: integer("game_id").notNull(),
+  originalPlayerId: integer("original_player_id").notNull(),
+  name: text("name").notNull(),
+  number: integer("number").notNull(),
+  team: integer("team").notNull(),
   points: integer("points").default(0).notNull(),
   twoPointShots: integer("two_point_shots").default(0).notNull(),
   threePointShots: integer("three_point_shots").default(0).notNull(),
@@ -23,20 +38,6 @@ export const players = pgTable("players", {
 });
 
 // Nueva tabla para mantener el historial de jugadores en cada partido
-export const gamePlayers = pgTable("game_players", {
-  id: serial("id").primaryKey(),
-  gameId: integer("game_id").notNull(),
-  originalPlayerId: integer("original_player_id").notNull(),
-  name: text("name").notNull(),
-  number: integer("number").notNull(),
-  team: text("team").notNull(),
-  points: integer("points").default(0).notNull(),
-  twoPointShots: integer("two_point_shots").default(0).notNull(),
-  threePointShots: integer("three_point_shots").default(0).notNull(),
-  rebounds: integer("rebounds").default(0).notNull(),
-  assists: integer("assists").default(0).notNull(),
-  fouls: integer("fouls").default(0).notNull(),
-});
 
 export const gameEvents = pgTable("game_events", {
   id: serial("id").primaryKey(),

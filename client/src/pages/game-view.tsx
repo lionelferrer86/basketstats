@@ -13,11 +13,11 @@ import { Button } from "@/components/ui/button";
 export default function GameView() {
   const { id } = useParams();
   const [showTeamStats, setShowTeamStats] = useState(false);
-  const { teamNames, selectedTeams, setTeamNames, setSelectedTeams } = useTeamNames();
+  const { setTeamNames, setSelectedTeams } = useTeamNames();
 
   // Get current game
   const { data: currentGame, isLoading: isLoadingGame } = useQuery<Game>({
-    queryKey: ["/api/games", Number(id)],
+    queryKey: [`/api/games/${id}`],
     enabled: !!id,
   });
 
@@ -28,7 +28,7 @@ export default function GameView() {
 
   // Get game players
   const { data: gamePlayers = [], isLoading: isLoadingPlayers } = useQuery<GamePlayer[]>({
-    queryKey: ["/api/games", Number(id), "players"],
+    queryKey: [`/api/games/${id}/players`],
     enabled: !!id,
   });
 
@@ -44,67 +44,48 @@ export default function GameView() {
         });
 
         setSelectedTeams({
-          home: currentGame.homeTeamId,
-          away: currentGame.awayTeamId
+          home: homeTeam.id,
+          away: awayTeam.id
         });
       }
     }
   }, [currentGame, teams, setTeamNames, setSelectedTeams]);
 
-  // Show loading state while any data is being fetched
   if (isLoadingGame || isLoadingTeams || isLoadingPlayers) {
     return <div className="p-8 text-center">Cargando...</div>;
   }
 
-  // Show error if game is not found
   if (!currentGame) {
     return <div className="p-8 text-center">Error: No se encontró el partido</div>;
   }
 
-  // Debug log para verificar los datos
-  console.log('Datos del juego y equipos:', {
-    currentGame: {
-      id: currentGame.id,
-      homeTeamId: currentGame.homeTeamId,
-      awayTeamId: currentGame.awayTeamId,
-      type: {
-        homeId: typeof currentGame.homeTeamId,
-        awayId: typeof currentGame.awayTeamId
-      }
-    },
-    equiposDisponibles: teams.map(t => ({
-      id: t.id,
-      type: typeof t.id,
-      name: t.name
-    }))
-  });
+  // Encontrar los equipos
+  const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
+  const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
 
-  // Encontrar los equipos usando conversión explícita a número
-  const homeTeam = teams.find(t => Number(t.id) === Number(currentGame.homeTeamId));
-  const awayTeam = teams.find(t => Number(t.id) === Number(currentGame.awayTeamId));
-
-  // Show error if teams are not found
   if (!homeTeam || !awayTeam) {
-    console.log('Error al encontrar equipos:', {
-      equipoBuscado: {
-        local: currentGame.homeTeamId,
-        visitante: currentGame.awayTeamId
-      },
-      equiposEncontrados: {
-        local: homeTeam,
-        visitante: awayTeam
+    console.log('Estado actual:', {
+      equipos: teams.map(t => ({ id: t.id, name: t.name })),
+      partido: {
+        id: currentGame.id,
+        equipoLocal: currentGame.homeTeamId,
+        equipoVisitante: currentGame.awayTeamId
       }
     });
-    return <div className="p-8 text-center">Error: No se encontraron los equipos (Local: {currentGame.homeTeamId}, Visitante: {currentGame.awayTeamId})</div>;
+    return (
+      <div className="p-8 text-center">
+        Error: No se encontraron los equipos del partido
+      </div>
+    );
   }
 
-  // Filter players based on team IDs using string comparison
+  // Filtrar jugadores por equipo usando IDs
   const homePlayers = gamePlayers
-    .filter(p => p.team === homeTeam.id.toString())
+    .filter(p => p.team === currentGame.homeTeamId)
     .sort((a, b) => a.number - b.number);
 
   const awayPlayers = gamePlayers
-    .filter(p => p.team === awayTeam.id.toString())
+    .filter(p => p.team === currentGame.awayTeamId)
     .sort((a, b) => a.number - b.number);
 
   return (
