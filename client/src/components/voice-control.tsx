@@ -5,7 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useTeamNames } from "@/contexts/TeamContext";
-import type { Game } from "@shared/schema";
+import type { Game, Player } from "@shared/schema";
 import AudioRecorder from 'audio-recorder-polyfill';
 
 // Configurar el polyfill para navegadores que no soporten MediaRecorder
@@ -30,6 +30,12 @@ export function VoiceControl() {
       g.status !== "finished"
   );
 
+  // Obtener los jugadores del juego activo
+  const { data: players = [] } = useQuery<Player[]>({
+    queryKey: [`/api/games/${activeGame?.id}/players`],
+    enabled: !!activeGame?.id,
+  });
+
   const addEvent = useMutation({
     mutationFn: async ({
       playerId,
@@ -49,6 +55,16 @@ export function VoiceControl() {
       if (!activeGame) {
         throw new Error("No hay un juego activo");
       }
+
+      console.log("Creando evento:", {
+        playerId,
+        team,
+        eventType,
+        points,
+        rebounds,
+        assists,
+        gameId: activeGame.id
+      });
 
       const res = await fetch("/api/events", {
         method: "POST",
@@ -137,10 +153,25 @@ export function VoiceControl() {
         throw new Error("No se pudo interpretar el comando de voz");
       }
 
-      // Crear el evento directamente
+      // Verificar que el jugador existe en el juego actual
+      const player = players.find(p => 
+        p.number === interpretation.playerId && 
+        p.team === (interpretation.team === 'home' ? selectedTeams.home?.toString() : selectedTeams.away?.toString())
+      );
+
+      if (!player) {
+        throw new Error(`No se encontró el jugador número ${interpretation.playerId} en el equipo indicado`);
+      }
+
+      // Convertir el equipo al formato correcto (ID como string)
+      const teamId = interpretation.team === 'home' ? 
+        selectedTeams.home?.toString() : 
+        selectedTeams.away?.toString();
+
+      // Crear el evento usando el ID correcto del jugador
       await addEvent.mutateAsync({
-        playerId: interpretation.playerId,
-        team: interpretation.team,
+        playerId: player.id,
+        team: teamId,
         eventType: interpretation.eventType,
         points: interpretation.points,
         rebounds: interpretation.rebounds,
@@ -153,19 +184,19 @@ export function VoiceControl() {
 
       switch (interpretation.eventType) {
         case "Anotación de 3 puntos":
-          description = `Se anotaron 3 puntos para el jugador ${interpretation.playerId} del equipo ${teamName}`;
+          description = `Se anotaron 3 puntos para ${player.name} del equipo ${teamName}`;
           break;
         case "Anotación de 2 puntos":
-          description = `Se anotaron 2 puntos para el jugador ${interpretation.playerId} del equipo ${teamName}`;
+          description = `Se anotaron 2 puntos para ${player.name} del equipo ${teamName}`;
           break;
         case "Capturó un rebote":
-          description = `Se registró un rebote para el jugador ${interpretation.playerId} del equipo ${teamName}`;
+          description = `Se registró un rebote para ${player.name} del equipo ${teamName}`;
           break;
         case "Dio una asistencia":
-          description = `Se registró una asistencia para el jugador ${interpretation.playerId} del equipo ${teamName}`;
+          description = `Se registró una asistencia para ${player.name} del equipo ${teamName}`;
           break;
         case "falta":
-          description = `Se registró una falta para el jugador ${interpretation.playerId} del equipo ${teamName}`;
+          description = `Se registró una falta para ${player.name} del equipo ${teamName}`;
           break;
       }
 
@@ -214,12 +245,12 @@ export function VoiceControl() {
       mediaRecorderRef.current.start();
       setIsRecording(true);
 
-      // Detener la grabación automáticamente después de 3 segundos
+      // Detener la grabación automáticamente después de 2 segundos
       setTimeout(() => {
         if (mediaRecorderRef.current && isRecording) {
           mediaRecorderRef.current.stop();
         }
-      }, 3000);
+      }, 2000);
 
       toast({ 
         title: "Control de voz activado",
