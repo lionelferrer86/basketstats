@@ -182,20 +182,23 @@ export class DatabaseStorage implements IStorage {
       const isThreePointer = event.points === 3;
 
       // Actualizar estadísticas del game_player
-      await db
+      const [updatedGamePlayer] = await db
         .update(gamePlayers)
         .set({
           points: gamePlayer.points + event.points,
           twoPointShots: isTwoPointer ? gamePlayer.twoPointShots + 1 : gamePlayer.twoPointShots,
           threePointShots: isThreePointer ? gamePlayer.threePointShots + 1 : gamePlayer.threePointShots
         })
-        .where(eq(gamePlayers.id, gamePlayer.id));
+        .where(eq(gamePlayers.id, gamePlayer.id))
+        .returning();
 
+      // Actualizar el marcador del juego
       if (isHome) {
         await this.updateGameScore(game.id, game.homeScore + event.points, game.awayScore);
       } else {
         await this.updateGameScore(game.id, game.homeScore, game.awayScore + event.points);
       }
+
     } else if (event.eventType.toLowerCase().includes('rebote')) {
       eventType += 'capturó un rebote';
       await db
@@ -204,6 +207,7 @@ export class DatabaseStorage implements IStorage {
           rebounds: gamePlayer.rebounds + 1
         })
         .where(eq(gamePlayers.id, gamePlayer.id));
+
     } else if (event.eventType.toLowerCase().includes('asistencia')) {
       eventType += 'dio una asistencia';
       await db
@@ -212,18 +216,15 @@ export class DatabaseStorage implements IStorage {
           assists: gamePlayer.assists + 1
         })
         .where(eq(gamePlayers.id, gamePlayer.id));
+
     } else if (event.eventType.toLowerCase().includes('falta')) {
-      await db
+      const [updatedGamePlayer] = await db
         .update(gamePlayers)
         .set({
           fouls: gamePlayer.fouls + 1
         })
-        .where(eq(gamePlayers.id, gamePlayer.id));
-
-      const [updatedGamePlayer] = await db
-        .select()
-        .from(gamePlayers)
-        .where(eq(gamePlayers.id, gamePlayer.id));
+        .where(eq(gamePlayers.id, gamePlayer.id))
+        .returning();
 
       const numFaltas = updatedGamePlayer.fouls;
       eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;

@@ -5,9 +5,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Flag } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import type { Player, Game } from "@shared/schema";
+import type { Player as GamePlayer, Game } from "@shared/schema";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,29 +21,22 @@ import {
 import { useState } from "react";
 
 interface ScoreboardProps {
-  players: Player[];
+  game: Game;
+  players: GamePlayer[];
   showStats: boolean;
   setShowStats: (show: boolean) => void;
-  gameId?: number;
 }
 
-export function Scoreboard({ players, showStats, setShowStats, gameId }: ScoreboardProps) {
-  const { selectedTeams, teamNames } = useTeamNames();
+export function Scoreboard({ game, players, showStats, setShowStats }: ScoreboardProps) {
+  const { teamNames } = useTeamNames();
   const { toast } = useToast();
   const [showFinishConfirm, setShowFinishConfirm] = useState(false);
 
-  const { data: games = [] } = useQuery<Game[]>({
-    queryKey: ["/api/games"],
-  });
-
-  const currentGame = gameId ? games.find(g => g.id === gameId) : undefined;
-  const isGameFinished = currentGame?.status === "finished";
+  const isGameFinished = game.status === "finished";
 
   const finishGame = useMutation({
     mutationFn: async () => {
-      if (!gameId) throw new Error("No game ID provided");
-
-      const res = await fetch(`/api/games/${gameId}/finish`, {
+      const res = await fetch(`/api/games/${game.id}/finish`, {
         method: "POST",
       });
       if (!res.ok) {
@@ -65,16 +58,6 @@ export function Scoreboard({ players, showStats, setShowStats, gameId }: Scorebo
     },
   });
 
-  const getTeamScore = (team: "home" | "away") => {
-    const teamId = team === "home" ? selectedTeams.home : selectedTeams.away;
-    return players
-      .filter(p => p.team === teamId?.toString())
-      .reduce((sum, p) => sum + p.points, 0);
-  };
-
-  const homeScore = getTeamScore("home");
-  const awayScore = getTeamScore("away");
-
   return (
     <>
       <Card className="p-8 bg-white shadow-lg w-full">
@@ -85,14 +68,14 @@ export function Scoreboard({ players, showStats, setShowStats, gameId }: Scorebo
               <h2 className="text-3xl font-bold text-[#C9082A] mb-2">{teamNames.home}</h2>
               <AnimatePresence mode="wait">
                 <motion.div
-                  key={homeScore}
+                  key={game.homeScore}
                   initial={{ y: -20, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   exit={{ y: 20, opacity: 0 }}
                   transition={{ type: "spring", stiffness: 300, damping: 25 }}
                   className="text-6xl font-bold"
                 >
-                  {homeScore}
+                  {game.homeScore}
                 </motion.div>
               </AnimatePresence>
             </div>
@@ -104,21 +87,21 @@ export function Scoreboard({ players, showStats, setShowStats, gameId }: Scorebo
               <h2 className="text-3xl font-bold text-[#17408B] mb-2">{teamNames.away}</h2>
               <AnimatePresence mode="wait">
                 <motion.div
-                  key={awayScore}
+                  key={game.awayScore}
                   initial={{ y: -20, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   exit={{ y: 20, opacity: 0 }}
                   transition={{ type: "spring", stiffness: 300, damping: 25 }}
                   className="text-6xl font-bold"
                 >
-                  {awayScore}
+                  {game.awayScore}
                 </motion.div>
               </AnimatePresence>
             </div>
           </div>
 
           {/* Finish Game Button */}
-          {gameId && !isGameFinished && (
+          {!isGameFinished && (
             <Button
               variant="destructive"
               className="ml-8"
@@ -145,7 +128,7 @@ export function Scoreboard({ players, showStats, setShowStats, gameId }: Scorebo
             <AlertDialogDescription>
               Esta acción no se puede deshacer. Una vez finalizado el partido, no se podrán registrar más eventos.
               {"\n"}
-              Resultado final: {teamNames.home} {homeScore} - {awayScore} {teamNames.away}
+              Resultado final: {teamNames.home} {game.homeScore} - {game.awayScore} {teamNames.away}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
-import type { Game, Player } from "@shared/schema";
+import type { Game, GamePlayer } from "@shared/schema";
 import { PlayerStats } from "@/components/player-stats";
 import { VoiceControl } from "@/components/voice-control";
 import { TeamStatsDialog } from "@/components/team-stats-dialog";
@@ -15,20 +15,22 @@ export default function GameView() {
   const [showTeamStats, setShowTeamStats] = useState(false);
   const { teamNames, selectedTeams, setTeamNames, setSelectedTeams } = useTeamNames();
 
-  const { data: games = [] } = useQuery<Game[]>({
-    queryKey: ["/api/games"],
+  // Obtener el juego actual
+  const { data: currentGame } = useQuery<Game>({
+    queryKey: ["/api/games", Number(id)],
+    enabled: !!id,
   });
 
-  const { data: players = [] } = useQuery<Player[]>({
-    queryKey: ["/api/players"],
-  });
-
+  // Obtener los equipos
   const { data: teams = [] } = useQuery({
     queryKey: ["/api/teams"],
   });
 
-  // Encontrar el juego actual
-  const currentGame = games.find(g => g.id === Number(id));
+  // Obtener los jugadores del juego
+  const { data: gamePlayers = [] } = useQuery<GamePlayer[]>({
+    queryKey: ["/api/games", Number(id), "players"],
+    enabled: !!id,
+  });
 
   useEffect(() => {
     if (currentGame && teams.length > 0) {
@@ -49,7 +51,7 @@ export default function GameView() {
     }
   }, [currentGame, teams, setTeamNames, setSelectedTeams]);
 
-  if (!currentGame || !selectedTeams.home || !selectedTeams.away) {
+  if (!currentGame) {
     return <div className="p-8 text-center">Cargando...</div>;
   }
 
@@ -59,10 +61,10 @@ export default function GameView() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <Scoreboard
-              players={players}
+              game={currentGame}
+              players={gamePlayers}
               showStats={showTeamStats}
               setShowStats={setShowTeamStats}
-              gameId={currentGame.id}
             />
             <Button onClick={() => setShowTeamStats(true)} className="ml-4">
               Ver Estadísticas por Equipo
@@ -80,7 +82,7 @@ export default function GameView() {
             <div className="space-y-4">
               <h2 className="text-xl font-bold">{teamNames.home}</h2>
               <PlayerStats
-                players={players}
+                players={gamePlayers}
                 gameId={currentGame.id}
                 teamId={currentGame.homeTeamId}
               />
@@ -90,7 +92,7 @@ export default function GameView() {
             <div className="space-y-4">
               <h2 className="text-xl font-bold">{teamNames.away}</h2>
               <PlayerStats
-                players={players}
+                players={gamePlayers}
                 gameId={currentGame.id}
                 teamId={currentGame.awayTeamId}
               />
@@ -100,7 +102,7 @@ export default function GameView() {
           <TeamStatsDialog
             isOpen={showTeamStats}
             onClose={() => setShowTeamStats(false)}
-            players={players}
+            players={gamePlayers}
           />
         </div>
       </div>
