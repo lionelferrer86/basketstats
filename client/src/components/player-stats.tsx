@@ -80,9 +80,10 @@ export function PlayerStats({ players }: PlayerStatsProps) {
   const activeGame = games.find(
     (g) =>
       (g.homeTeamId === selectedTeams.home &&
-        g.awayTeamId === selectedTeams.away) &&
-      g.status !== "finished"
+        g.awayTeamId === selectedTeams.away)
   );
+
+  const isGameFinished = activeGame?.status === "finished";
 
   const addEvent = useMutation({
     mutationFn: async ({
@@ -102,11 +103,15 @@ export function PlayerStats({ players }: PlayerStatsProps) {
         throw new Error("No hay un juego activo");
       }
 
+      if (isGameFinished) {
+        throw new Error("El juego ya ha finalizado");
+      }
+
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          playerId: player.number, // Usar el número del jugador en lugar del ID
+          playerId: player.number,
           team: player.team,
           eventType,
           points,
@@ -148,6 +153,16 @@ export function PlayerStats({ players }: PlayerStatsProps) {
       toast({
         title: "No hay un juego activo",
         description: "Inicia un juego desde la página de partidos",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Verificar si el juego está finalizado
+    if (isGameFinished) {
+      toast({
+        title: "Juego finalizado",
+        description: "No se pueden registrar más eventos en un juego finalizado",
         variant: "destructive",
       });
       return;
@@ -270,7 +285,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
                       size="sm"
                       onClick={() => handleAction(player, { points: 3 })}
                       className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
-                      disabled={hasFouledOut}
+                      disabled={hasFouledOut || isGameFinished}
                     >
                       +3
                     </Button>
@@ -278,7 +293,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
                       size="sm"
                       onClick={() => handleAction(player, { points: 2 })}
                       className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
-                      disabled={hasFouledOut}
+                      disabled={hasFouledOut || isGameFinished}
                     >
                       +2
                     </Button>
@@ -286,7 +301,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
                       size="sm"
                       onClick={() => handleAction(player, { rebounds: 1 })}
                       className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
-                      disabled={hasFouledOut}
+                      disabled={hasFouledOut || isGameFinished}
                     >
                       REB
                     </Button>
@@ -294,7 +309,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
                       size="sm"
                       onClick={() => handleAction(player, { assists: 1 })}
                       className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
-                      disabled={hasFouledOut}
+                      disabled={hasFouledOut || isGameFinished}
                     >
                       AST
                     </Button>
@@ -310,7 +325,7 @@ export function PlayerStats({ players }: PlayerStatsProps) {
                             ? "bg-yellow-500 hover:bg-opacity-90"
                             : "bg-[#FF6B6B] hover:bg-opacity-90"
                       } h-7 px-2 flex-1`}
-                      disabled={hasFouledOut}
+                      disabled={hasFouledOut || isGameFinished}
                     >
                       FALTA ({player.fouls})
                     </Button>

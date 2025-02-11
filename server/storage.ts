@@ -133,6 +133,11 @@ export class DatabaseStorage implements IStorage {
     const game = await this.getGame(event.gameId);
     if (!game) throw new Error("Juego no encontrado");
 
+    // Verificar si el juego está finalizado
+    if (game.status === "finished") {
+      throw new Error("No se pueden registrar eventos en un juego finalizado");
+    }
+
     const isHome = player.team === game.homeTeamId.toString();
     const teamType = isHome ? "Local" : "Visitante";
 
