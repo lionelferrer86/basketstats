@@ -10,6 +10,9 @@ const openai = new OpenAI({
 
 async function interpretVoiceCommand(command: string, teamNames: { home: string; away: string }) {
   try {
+    console.log("Interpretando comando:", command);
+    console.log("Nombres de equipos:", teamNames);
+
     const response = await openai.chat.completions.create({
       model: "gpt-3.5-turbo-0125",
       messages: [
