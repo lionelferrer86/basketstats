@@ -70,16 +70,12 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
   const [selectedPlayer, setSelectedPlayer] = useState<GamePlayer | null>(null);
   const MAX_FOULS = 5;
 
-  // Obtener el juego actual
   const { data: currentGame } = useQuery<Game>({
     queryKey: ["/api/games", Number(gameId)],
     enabled: !!gameId,
   });
 
   const isGameFinished = currentGame?.status === "finished";
-
-  console.log('Current Game:', currentGame); // Debugging
-  console.log('Players in Stats:', players); // Debugging
 
   const addEvent = useMutation({
     mutationFn: async ({
@@ -137,16 +133,14 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
     },
   });
 
-  // Ordenar jugadores: primero por faltas (los expulsados al final) y luego por número
+  // Sort players: first by fouls (fouled out at the end) then by number
   const sortedPlayers = [...players].sort((a, b) => {
-    // Si ambos están expulsados o ninguno está expulsado, ordenar por número
     if (
       (a.fouls >= MAX_FOULS && b.fouls >= MAX_FOULS) ||
       (a.fouls < MAX_FOULS && b.fouls < MAX_FOULS)
     ) {
       return a.number - b.number;
     }
-    // Si solo uno está expulsado, ponerlo al final
     return a.fouls >= MAX_FOULS ? 1 : -1;
   });
 
@@ -176,7 +170,6 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
                 }`}
               >
                 <div className="space-y-2">
-                  {/* Header con número, nombre y botón de estadísticas */}
                   <div className="flex justify-between items-center">
                     <div className="flex items-center gap-2">
                       <span className="font-bold">#{player.number}</span>
@@ -216,7 +209,6 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
                     </Button>
                   </div>
 
-                  {/* Botones de acciones */}
                   <div className="flex gap-1">
                     <Button
                       size="sm"
@@ -291,7 +283,6 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
         })}
       </AnimatePresence>
 
-      {/* Modal de estadísticas */}
       {selectedPlayer && (
         <StatsDialog
           player={selectedPlayer}

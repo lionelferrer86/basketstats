@@ -15,30 +15,27 @@ export default function GameView() {
   const [showTeamStats, setShowTeamStats] = useState(false);
   const { teamNames, selectedTeams, setTeamNames, setSelectedTeams } = useTeamNames();
 
-  // Obtener el juego actual
+  // Get current game
   const { data: currentGame, isLoading: isLoadingGame } = useQuery<Game>({
     queryKey: ["/api/games", Number(id)],
     enabled: !!id,
   });
 
-  // Obtener los equipos
-  const { data: teams = [] } = useQuery({
+  // Get teams
+  const { data: teams = [] } = useQuery<any>({
     queryKey: ["/api/teams"],
   });
 
-  // Obtener los jugadores del juego
+  // Get game players
   const { data: gamePlayers = [], isLoading: isLoadingPlayers } = useQuery<GamePlayer[]>({
     queryKey: ["/api/games", Number(id), "players"],
     enabled: !!id,
   });
 
-  console.log('Current Game:', currentGame); // Debugging
-  console.log('Game Players:', gamePlayers); // Debugging
-
   useEffect(() => {
     if (currentGame && teams.length > 0) {
-      const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
-      const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
+      const homeTeam = teams.find((t: any) => t.id === currentGame.homeTeamId);
+      const awayTeam = teams.find((t: any) => t.id === currentGame.awayTeamId);
 
       if (homeTeam && awayTeam) {
         setTeamNames({
@@ -59,15 +56,8 @@ export default function GameView() {
   }
 
   // Asegurarse de que currentGame existe antes de filtrar los jugadores
-  const homePlayers = gamePlayers.filter(p => 
-    currentGame && p.team === String(currentGame.homeTeamId)
-  );
-  const awayPlayers = gamePlayers.filter(p => 
-    currentGame && p.team === String(currentGame.awayTeamId)
-  );
-
-  console.log('Home Players:', homePlayers); // Debugging
-  console.log('Away Players:', awayPlayers); // Debugging
+  const homePlayers = gamePlayers.filter(p => p.team === '1');
+  const awayPlayers = gamePlayers.filter(p => p.team === '2');
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] pb-8">
@@ -86,13 +76,13 @@ export default function GameView() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Columna izquierda: Control de voz y lista de eventos */}
+            {/* Left column: Voice control and event list */}
             <div className="space-y-4">
               <VoiceControl />
               <EventList />
             </div>
 
-            {/* Columna central: Jugadores del equipo local */}
+            {/* Center column: Home team players */}
             <div className="space-y-4">
               <h2 className="text-xl font-bold">{teamNames.home}</h2>
               <PlayerStats
@@ -101,7 +91,7 @@ export default function GameView() {
               />
             </div>
 
-            {/* Columna derecha: Jugadores del equipo visitante */}
+            {/* Right column: Away team players */}
             <div className="space-y-4">
               <h2 className="text-xl font-bold">{teamNames.away}</h2>
               <PlayerStats
