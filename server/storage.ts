@@ -304,19 +304,23 @@ export class DatabaseStorage implements IStorage {
       const allPlayers = await this.getPlayers();
       console.log('Jugadores encontrados:', allPlayers.length);
 
-      // Filtrar jugadores por equipo usando el ID del equipo como string
-      const homePlayers = allPlayers.filter(p => p.team === game.homeTeamId.toString());
-      const awayPlayers = allPlayers.filter(p => p.team === game.awayTeamId.toString());
+      // Asegurarnos de que los IDs de equipo sean strings para la comparación
+      const homeTeamId = game.homeTeamId.toString();
+      const awayTeamId = game.awayTeamId.toString();
 
-      console.log(`Jugadores locales (${game.homeTeamId}):`, homePlayers.length);
-      console.log(`Jugadores visitantes (${game.awayTeamId}):`, awayPlayers.length);
+      // Filtrar jugadores por equipo usando el ID del equipo como string
+      const homePlayers = allPlayers.filter(p => p.team === homeTeamId);
+      const awayPlayers = allPlayers.filter(p => p.team === awayTeamId);
+
+      console.log(`Jugadores locales (${homeTeamId}):`, homePlayers.length);
+      console.log(`Jugadores visitantes (${awayTeamId}):`, awayPlayers.length);
 
       // Crear game_players para todos los jugadores activos
       const allGamePlayers = [...homePlayers, ...awayPlayers];
       console.log('Total jugadores a copiar:', allGamePlayers.length);
 
       for (const player of allGamePlayers) {
-        console.log(`Procesando jugador ${player.name} (ID: ${player.id}) del equipo ${player.team}`);
+        console.log(`Procesando jugador ${player.name} (ID: ${player.id}, Team: ${player.team})`);
 
         // Verificar si ya existe un game_player para este jugador
         const [existingGamePlayer] = await db
@@ -410,13 +414,31 @@ export class DatabaseStorage implements IStorage {
 
   async getGamePlayers(gameId: number): Promise<GamePlayer[]> {
     console.log(`Getting players for game ${gameId}`);
+    const game = await this.getGame(gameId);
+    if (!game) {
+      console.log(`Game ${gameId} not found`);
+      return [];
+    }
+
+    console.log('Game details:', {
+      id: game.id,
+      homeTeamId: game.homeTeamId,
+      awayTeamId: game.awayTeamId,
+      typeHome: typeof game.homeTeamId,
+      typeAway: typeof game.awayTeamId
+    });
+
     const players = await db
       .select()
       .from(gamePlayers)
       .where(eq(gamePlayers.gameId, gameId));
 
-    console.log(`Found ${players.length} players for game ${gameId}`);
-    console.log('Player details:', players);
+    console.log('Found players:', players.map(p => ({
+      id: p.id,
+      name: p.name,
+      team: p.team,
+      typeTeam: typeof p.team
+    })));
     return players;
   }
   async getTeam(id: number): Promise<Team | undefined> {

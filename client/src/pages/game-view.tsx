@@ -94,7 +94,7 @@ export default function GameView() {
       },
       teamIds: teams.map(t => t.id)
     });
-    return <div className="p-8 text-center">Error: No se encontraron los equipos</div>;
+    return <div className="p-8 text-center">Error: No se encontraron los equipos (Local: {currentGame.homeTeamId}, Visitante: {currentGame.awayTeamId})</div>;
   }
 
   // Filter players based on team IDs and ensure they have required data
