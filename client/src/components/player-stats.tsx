@@ -12,15 +12,15 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import type { GamePlayer, Game } from "@shared/schema";
+import type { Player, Game } from "@shared/schema";
 
 interface PlayerStatsProps {
-  players: GamePlayer[];
+  players: Player[];
   gameId: number;
 }
 
 function StatsDialog({ player, isOpen, onClose }: {
-  player: GamePlayer;
+  player: Player;
   isOpen: boolean;
   onClose: () => void;
 }) {
@@ -67,11 +67,11 @@ function StatsDialog({ player, isOpen, onClose }: {
 
 export function PlayerStats({ players, gameId }: PlayerStatsProps) {
   const { toast } = useToast();
-  const [selectedPlayer, setSelectedPlayer] = useState<GamePlayer | null>(null);
+  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const MAX_FOULS = 5;
 
   const { data: currentGame } = useQuery<Game>({
-    queryKey: ["/api/games", gameId],
+    queryKey: [`/api/games/${gameId}`],
     enabled: !!gameId,
   });
 
@@ -85,7 +85,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
       rebounds,
       assists,
     }: {
-      player: GamePlayer;
+      player: Player;
       eventType: string;
       points?: number;
       rebounds?: number;
@@ -103,7 +103,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          playerId: player.originalPlayerId,
+          playerId: player.id,
           team: player.team,
           eventType,
           points,
@@ -121,8 +121,8 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "players"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId] });
+      queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}/players`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}`] });
     },
     onError: (error: Error) => {
       toast({
