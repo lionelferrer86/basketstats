@@ -274,6 +274,18 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  app.delete("/api/games/:id", async (req, res) => {
+    try {
+      const gameId = parseInt(req.params.id);
+      await storage.deleteGame(gameId);
+      res.status(200).json({ message: "Juego eliminado correctamente" });
+    } catch (error: any) {
+      res.status(500).json({ 
+        message: error.message || "Error al eliminar el juego" 
+      });
+    }
+  });
+
   app.get("/api/games/:id/players", async (req, res) => {
     try {
       const gamePlayers = await storage.getGamePlayers(parseInt(req.params.id));

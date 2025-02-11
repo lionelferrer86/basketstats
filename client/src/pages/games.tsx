@@ -6,7 +6,18 @@ import { queryClient } from "@/lib/queryClient";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { Team, Game } from "@shared/schema";
-import { PlayCircle, Clock, CheckCircle, Eye, Users } from "lucide-react";
+import { PlayCircle, Clock, CheckCircle, Eye, Users, Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -21,6 +32,7 @@ import { useTeamNames } from "@/contexts/TeamContext";
 export default function GamesPage() {
   const [homeTeam, setHomeTeam] = useState<string>();
   const [awayTeam, setAwayTeam] = useState<string>();
+  const [gameToDelete, setGameToDelete] = useState<number | null>(null);
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const { setTeamNames, setSelectedTeams } = useTeamNames();
@@ -55,6 +67,31 @@ export default function GamesPage() {
     onError: (error: Error) => {
       toast({
         title: "Error al crear el juego",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteGame = useMutation({
+    mutationFn: async (gameId: number) => {
+      const res = await fetch(`/api/games/${gameId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games"] });
+      toast({ title: "Juego eliminado correctamente" });
+      setGameToDelete(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al eliminar el juego",
         description: error.message,
         variant: "destructive",
       });
@@ -108,6 +145,12 @@ export default function GamesPage() {
       awayTeamId: parseInt(awayTeam),
       status: "pending"
     });
+  };
+
+  const handleConfirmDelete = () => {
+    if (gameToDelete) {
+      deleteGame.mutate(gameToDelete);
+    }
   };
 
   const getTeamName = (teamId: number) => {
@@ -262,14 +305,43 @@ export default function GamesPage() {
                     Iniciar Partido
                   </Button>
                 )}
-                <Button
-                  onClick={() => handleViewGame(game)}
-                  variant="outline"
-                  className="w-full"
-                >
-                  <Eye className="w-4 h-4 mr-2" />
-                  Ver Partido
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => handleViewGame(game)}
+                    variant="outline"
+                    className="flex-1"
+                  >
+                    <Eye className="w-4 h-4 mr-2" />
+                    Ver Partido
+                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="destructive"
+                        size="icon"
+                        onClick={() => setGameToDelete(game.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Esta acción eliminará permanentemente el partido y todos sus registros asociados.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel onClick={() => setGameToDelete(null)}>
+                          Cancelar
+                        </AlertDialogCancel>
+                        <AlertDialogAction onClick={handleConfirmDelete}>
+                          Eliminar
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
               </div>
             </Card>
           ))}

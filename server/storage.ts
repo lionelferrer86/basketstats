@@ -33,6 +33,7 @@ export interface IStorage {
   updateGameStatus(gameId: number, status: string): Promise<Game>;
   deletePlayer(id: number): Promise<void>;
   deleteTeam(id: number): Promise<void>;
+  deleteGame(id: number): Promise<void>;  // Nueva función
   getGamePlayers(gameId: number): Promise<GamePlayer[]>;
   getTeam(id: number): Promise<Team | undefined>;
 }
@@ -407,6 +408,29 @@ export class DatabaseStorage implements IStorage {
       .from(teams)
       .where(eq(teams.id, id));
     return team;
+  }
+
+  async deleteGame(id: number): Promise<void> {
+    // Primero verificar si el juego existe
+    const game = await this.getGame(id);
+    if (!game) {
+      throw new Error(`Juego ${id} no encontrado`);
+    }
+
+    // Eliminar los game_players asociados
+    await db
+      .delete(gamePlayers)
+      .where(eq(gamePlayers.gameId, id));
+
+    // Eliminar los eventos del juego
+    await db
+      .delete(gameEvents)
+      .where(eq(gameEvents.gameId, id));
+
+    // Finalmente eliminar el juego
+    await db
+      .delete(games)
+      .where(eq(games.id, id));
   }
 }
 
