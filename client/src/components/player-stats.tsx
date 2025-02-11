@@ -12,7 +12,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import type { Player, GamePlayer, Game } from "@shared/schema";
+import type { Game, GamePlayer } from "@shared/schema";
 import { useTeamNames } from "@/contexts/TeamContext";
 
 interface PlayerStatsProps {
@@ -79,29 +79,10 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
   });
 
   // Filter players by team
-  const teamPlayers = players.filter(player => {
-    if (!player || !teamId) {
-      console.log('Skipping player due to null check:', { player, teamId });
-      return false;
-    }
+  const teamPlayers = players.filter(player => 
+    player && teamId && player.team === teamId.toString()
+  );
 
-    console.log('Evaluando jugador:', {
-      nombre: player.name,
-      numero: player.number,
-      equipoJugador: player.team,
-      equipoEsperado: teamId.toString(),
-      coincide: player.team === teamId.toString()
-    });
-
-    return player.team === teamId.toString();
-  });
-
-  console.log('Resumen de jugadores:', {
-    totalJugadores: players.length,
-    jugadoresFiltrados: teamPlayers.length,
-    idEquipo: teamId,
-    tipoIdEquipo: typeof teamId
-  });
 
   // Find active game based on gameId or selected teams
   const activeGame = gameId
@@ -110,11 +91,6 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
       g.homeTeamId === selectedTeams.home &&
       g.awayTeamId === selectedTeams.away
     );
-
-  console.log('Active game:', activeGame);
-  console.log('Players before filter:', players);
-  console.log('Players after filter:', teamPlayers);
-
 
   const isGameFinished = activeGame?.status === "finished";
 
@@ -184,10 +160,6 @@ export function PlayerStats({ players, gameId, teamId }: PlayerStatsProps) {
     // Si solo uno está expulsado, ponerlo al final
     return a.fouls >= MAX_FOULS ? 1 : -1;
   });
-
-  console.log('Displaying players for team:', teamId, 'Count:', sortedPlayers.length);
-  console.log('Players team type:', teamPlayers.map(p => typeof p.team));
-  console.log('TeamId type:', typeof teamId);
 
   return (
     <div className="space-y-2">

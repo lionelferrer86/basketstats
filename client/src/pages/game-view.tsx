@@ -15,15 +15,15 @@ export default function GameView() {
   const [showTeamStats, setShowTeamStats] = useState(false);
   const { setTeamNames, setSelectedTeams } = useTeamNames();
 
+  // Obtener los equipos
+  const { data: teams = [] } = useQuery({
+    queryKey: ["/api/teams"],
+  });
+
   // Obtener el juego actual
   const { data: currentGame } = useQuery<Game>({
     queryKey: ["/api/games", Number(id)],
     enabled: !!id,
-  });
-
-  // Obtener los equipos
-  const { data: teams = [] } = useQuery({
-    queryKey: ["/api/teams"],
   });
 
   // Obtener los jugadores del partido
@@ -38,8 +38,6 @@ export default function GameView() {
       const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
       const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
 
-      console.log('Setting teams:', { homeTeam, awayTeam });
-
       if (homeTeam && awayTeam) {
         setTeamNames({
           home: homeTeam.name,
@@ -48,7 +46,7 @@ export default function GameView() {
 
         setSelectedTeams({
           home: homeTeam.id,
-          away: awayTeam.id  // Fixed: was using homeTeam.id instead of awayTeam.id
+          away: awayTeam.id
         });
       }
     }
@@ -57,8 +55,6 @@ export default function GameView() {
   if (!currentGame) {
     return <div className="p-8 text-center">Cargando...</div>;
   }
-
-  console.log('Game Players:', gamePlayers); // Debug log
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] pb-8">
