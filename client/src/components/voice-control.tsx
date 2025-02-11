@@ -37,6 +37,7 @@ export function VoiceControl() {
         throw new Error("No hay un juego activo");
       }
 
+      console.log("Enviando evento:", event);
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -50,7 +51,9 @@ export function VoiceControl() {
         const error = await res.json();
         throw new Error(error.message || "Error al registrar evento");
       }
-      return res.json();
+      const response = await res.json();
+      console.log("Respuesta del servidor:", response);
+      return response;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/events"] });
@@ -73,6 +76,7 @@ export function VoiceControl() {
       formData.append('file', audioBlob, 'audio.webm');
       formData.append('model', 'whisper-1');
 
+      console.log("Enviando audio a OpenAI...");
       // Enviar el audio a OpenAI para transcripción
       const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
         method: 'POST',
@@ -83,13 +87,19 @@ export function VoiceControl() {
       });
 
       if (!response.ok) {
-        throw new Error('Error al transcribir el audio');
+        const error = await response.json();
+        throw new Error(`Error de OpenAI: ${error.error?.message || 'Error al transcribir el audio'}`);
       }
 
       const transcription = await response.json();
-      console.log("Transcripción:", transcription);
+      console.log("Transcripción recibida:", transcription);
+
+      if (!transcription.text) {
+        throw new Error("No se pudo transcribir el audio");
+      }
 
       // Interpretar el comando transcrito
+      console.log("Enviando comando a interpretación:", transcription.text);
       const interpretResponse = await fetch("/api/interpret-command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -105,8 +115,13 @@ export function VoiceControl() {
       }
 
       const interpretation = await interpretResponse.json();
+      console.log("Interpretación recibida:", interpretation);
+
       if (interpretation) {
-        addEvent.mutate(interpretation);
+        console.log("Ejecutando addEvent.mutate con:", interpretation);
+        await addEvent.mutateAsync(interpretation);
+      } else {
+        throw new Error("No se pudo interpretar el comando de voz");
       }
     } catch (error: any) {
       console.error("Error procesando el comando de voz:", error);
@@ -145,7 +160,7 @@ export function VoiceControl() {
 
       toast({ 
         title: "Control de voz activado",
-        description: `Ejemplos de comandos:\n- '3 puntos para el 12 de ${teamNames.home}'\n- 'rebote para el 21 de ${teamNames.home}'\n- 'asistencia del 5 de ${teamNames.away}'`
+        description: "Grabando... Di un comando claro y conciso"
       });
     } catch (error: any) {
       console.error("Error al iniciar la grabación:", error);
