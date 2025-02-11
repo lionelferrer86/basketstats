@@ -216,19 +216,21 @@ export function VoiceControl() {
       };
 
       mediaRecorder.onstop = () => {
-        // Process audio when recording stops
+        stream.getTracks().forEach(track => track.stop());
         if (audioBufferRef.current.length > 0) {
           processAudioBuffer();
         }
       };
 
       mediaRecorderRef.current = mediaRecorder;
-      mediaRecorderRef.current.start(100); // Capturar datos cada 100ms
+      mediaRecorderRef.current.start(100);
       setIsRecording(true);
 
-      // Detener la grabación después de 3 segundos
       recordingTimeoutRef.current = setTimeout(() => {
-        stopRecording();
+        if (mediaRecorderRef.current?.state === "recording") {
+          mediaRecorderRef.current.stop();
+          setIsRecording(false);
+        }
       }, 3000);
 
       toast({
@@ -247,16 +249,13 @@ export function VoiceControl() {
   };
 
   const stopRecording = () => {
-    // Limpiar el timeout si existe
     if (recordingTimeoutRef.current) {
       clearTimeout(recordingTimeoutRef.current);
       recordingTimeoutRef.current = undefined;
     }
 
-    // Detener la grabación si está activa
-    if (mediaRecorderRef.current && isRecording) {
+    if (mediaRecorderRef.current?.state === "recording") {
       mediaRecorderRef.current.stop();
-      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
     }
   };
@@ -278,7 +277,6 @@ export function VoiceControl() {
     }
   };
 
-  // Cleanup effect
   useEffect(() => {
     return () => {
       if (recordingTimeoutRef.current) {
