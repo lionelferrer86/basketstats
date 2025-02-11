@@ -26,12 +26,12 @@ function TeamTable({ players }: { players: Player[] }) {
   // Calculate totals
   const totals = players.reduce(
     (acc, player) => ({
-      points: acc.points + player.points,
-      twoPointShots: acc.twoPointShots + player.twoPointShots,
-      threePointShots: acc.threePointShots + player.threePointShots,
-      rebounds: acc.rebounds + player.rebounds,
-      assists: acc.assists + player.assists,
-      fouls: acc.fouls + player.fouls,
+      points: acc.points + (player.points || 0),
+      twoPointShots: acc.twoPointShots + (player.twoPointShots || 0),
+      threePointShots: acc.threePointShots + (player.threePointShots || 0),
+      rebounds: acc.rebounds + (player.rebounds || 0),
+      assists: acc.assists + (player.assists || 0),
+      fouls: acc.fouls + (player.fouls || 0),
     }),
     { points: 0, twoPointShots: 0, threePointShots: 0, rebounds: 0, assists: 0, fouls: 0 }
   );
@@ -55,16 +55,16 @@ function TeamTable({ players }: { players: Player[] }) {
             <TableCell className="font-medium">
               #{player.number} {player.name}
             </TableCell>
-            <TableCell className="text-right">{player.points}</TableCell>
-            <TableCell className="text-right">{player.twoPointShots}</TableCell>
-            <TableCell className="text-right">{player.threePointShots}</TableCell>
-            <TableCell className="text-right">{player.rebounds}</TableCell>
-            <TableCell className="text-right">{player.assists}</TableCell>
-            <TableCell className="text-right">{player.fouls}</TableCell>
+            <TableCell className="text-right">{player.points || 0}</TableCell>
+            <TableCell className="text-right">{player.twoPointShots || 0}</TableCell>
+            <TableCell className="text-right">{player.threePointShots || 0}</TableCell>
+            <TableCell className="text-right">{player.rebounds || 0}</TableCell>
+            <TableCell className="text-right">{player.assists || 0}</TableCell>
+            <TableCell className="text-right">{player.fouls || 0}</TableCell>
           </TableRow>
         ))}
         {/* Total row */}
-        <TableRow className="font-bold">
+        <TableRow className="font-bold bg-gray-50">
           <TableCell>TOTAL EQUIPO</TableCell>
           <TableCell className="text-right">{totals.points}</TableCell>
           <TableCell className="text-right">{totals.twoPointShots}</TableCell>
@@ -81,10 +81,10 @@ function TeamTable({ players }: { players: Player[] }) {
 export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogProps) {
   const { teamNames, selectedTeams } = useTeamNames();
   const homePlayers = players
-    .filter(p => p.team === selectedTeams.home)
+    .filter(p => p.team === selectedTeams.home.toString())
     .sort((a, b) => a.number - b.number);
   const awayPlayers = players
-    .filter(p => p.team === selectedTeams.away)
+    .filter(p => p.team === selectedTeams.away.toString())
     .sort((a, b) => a.number - b.number);
 
   return (
