@@ -11,18 +11,10 @@ import AudioRecorder from 'audio-recorder-polyfill';
 // Configurar el polyfill para navegadores que no soporten MediaRecorder
 window.MediaRecorder = AudioRecorder;
 
-const SILENCE_THRESHOLD = -30; // dB (aún menos restrictivo)
-const SILENCE_DURATION = 300; // ms (mucho más rápido)
-const MIN_RECORDING_DURATION = 100; // ms (grabaciones ultra cortas)
-
 export function VoiceControl() {
   const [isRecording, setIsRecording] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const silenceStartRef = useRef<number | null>(null);
-  const recordingStartRef = useRef<number | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const { toast } = useToast();
   const { teamNames, selectedTeams } = useTeamNames();
@@ -40,13 +32,15 @@ export function VoiceControl() {
 
   const addEvent = useMutation({
     mutationFn: async ({
-      player,
+      playerId,
+      team,
       eventType,
       points,
       rebounds,
       assists,
     }: {
-      player: { id: number; team: string };
+      playerId: number;
+      team: string;
       eventType: string;
       points?: number;
       rebounds?: number;
@@ -56,13 +50,12 @@ export function VoiceControl() {
         throw new Error("No hay un juego activo");
       }
 
-      console.log("Enviando evento:", { player, eventType, points, rebounds, assists });
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          playerId: player.id,
-          team: player.team,
+          playerId,
+          team,
           eventType,
           points,
           rebounds,
@@ -91,54 +84,12 @@ export function VoiceControl() {
     }
   });
 
-  const simulateButtonClick = (playerId: number, team: string, action: string) => {
-    // Encontrar el botón correspondiente y simular el click
-    const playerCard = document.querySelector(`[data-player-id="${playerId}"][data-team="${team}"]`);
-    if (!playerCard) {
-      throw new Error(`No se encontró el jugador ${playerId}`);
-    }
-
-    let buttonSelector = '';
-    switch (action) {
-      case "Anotación de 3 puntos":
-        buttonSelector = 'button:first-of-type'; // Primer botón (+3)
-        break;
-      case "Anotación de 2 puntos":
-        buttonSelector = 'button:nth-of-type(2)'; // Segundo botón (+2)
-        break;
-      case "Capturó un rebote":
-        buttonSelector = 'button:nth-of-type(3)'; // Tercer botón (REB)
-        break;
-      case "Dio una asistencia":
-        buttonSelector = 'button:nth-of-type(4)'; // Cuarto botón (AST)
-        break;
-      case "falta":
-        buttonSelector = 'button:last-of-type'; // Último botón (FALTA)
-        break;
-      default:
-        throw new Error('Acción no reconocida');
-    }
-
-    const button = playerCard.querySelector(buttonSelector) as HTMLButtonElement;
-    if (!button) {
-      throw new Error(`No se encontró el botón para la acción ${action}`);
-    }
-
-    // Disparar evento de click nativo
-    const clickEvent = new MouseEvent('click', {
-      view: window,
-      bubbles: true,
-      cancelable: true
-    });
-    button.dispatchEvent(clickEvent);
-  };
-
   const processAudioCommand = async (audioBlob: Blob) => {
     try {
       const formData = new FormData();
       formData.append('file', audioBlob, 'audio.webm');
       formData.append('model', 'whisper-1');
-      formData.append('language', 'es'); // Forzar español para mejor reconocimiento
+      formData.append('language', 'es');
       formData.append('response_format', 'json');
 
       console.log("Enviando audio a OpenAI para transcripción...");
@@ -186,18 +137,43 @@ export function VoiceControl() {
         throw new Error("No se pudo interpretar el comando de voz");
       }
 
-      if (!interpretation.playerId || !interpretation.team || !interpretation.eventType) {
-        throw new Error("La interpretación no contiene toda la información necesaria");
+      // Crear el evento directamente
+      await addEvent.mutateAsync({
+        playerId: interpretation.playerId,
+        team: interpretation.team,
+        eventType: interpretation.eventType,
+        points: interpretation.points,
+        rebounds: interpretation.rebounds,
+        assists: interpretation.assists
+      });
+
+      // Generar mensaje descriptivo
+      let description = "";
+      const teamName = interpretation.team === "home" ? teamNames.home : teamNames.away;
+
+      switch (interpretation.eventType) {
+        case "Anotación de 3 puntos":
+          description = `Se anotaron 3 puntos para el jugador ${interpretation.playerId} del equipo ${teamName}`;
+          break;
+        case "Anotación de 2 puntos":
+          description = `Se anotaron 2 puntos para el jugador ${interpretation.playerId} del equipo ${teamName}`;
+          break;
+        case "Capturó un rebote":
+          description = `Se registró un rebote para el jugador ${interpretation.playerId} del equipo ${teamName}`;
+          break;
+        case "Dio una asistencia":
+          description = `Se registró una asistencia para el jugador ${interpretation.playerId} del equipo ${teamName}`;
+          break;
+        case "falta":
+          description = `Se registró una falta para el jugador ${interpretation.playerId} del equipo ${teamName}`;
+          break;
       }
 
-      // Simular el click en el botón correspondiente
-      await simulateButtonClick(
-        interpretation.playerId,
-        interpretation.team,
-        interpretation.eventType
-      );
+      toast({ 
+        title: "Comando procesado correctamente",
+        description
+      });
 
-      // El mensaje de éxito vendrá del propio botón al ser clickeado
     } catch (error: any) {
       console.error("Error procesando el comando de voz:", error);
       toast({
@@ -210,39 +186,6 @@ export function VoiceControl() {
         mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
         setIsRecording(false);
       }
-      silenceStartRef.current = null;
-      recordingStartRef.current = null;
-    }
-  };
-
-  const checkForSilence = () => {
-    if (!analyserRef.current || !recordingStartRef.current) return;
-
-    const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
-    analyserRef.current.getByteFrequencyData(dataArray);
-
-    const average = dataArray.reduce((acc, value) => acc + value, 0) / dataArray.length;
-    const dB = 20 * Math.log10(average / 255);
-
-    const currentTime = Date.now();
-    const recordingDuration = currentTime - recordingStartRef.current;
-
-    if (dB < SILENCE_THRESHOLD) {
-      if (!silenceStartRef.current) {
-        silenceStartRef.current = currentTime;
-      } else if (currentTime - silenceStartRef.current > SILENCE_DURATION) {
-        // Solo detener si ha pasado el tiempo mínimo de grabación
-        if (recordingDuration > MIN_RECORDING_DURATION) {
-          stopRecording();
-          return;
-        }
-      }
-    } else {
-      silenceStartRef.current = null;
-    }
-
-    if (isRecording) {
-      requestAnimationFrame(checkForSilence);
     }
   };
 
@@ -250,12 +193,6 @@ export function VoiceControl() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       setHasPermission(true);
-
-      audioContextRef.current = new (window.AudioContext)();
-      analyserRef.current = audioContextRef.current.createAnalyser();
-      const source = audioContextRef.current.createMediaStreamSource(stream);
-      source.connect(analyserRef.current);
-      analyserRef.current.fftSize = 2048;
 
       const mediaRecorder = new MediaRecorder(stream, {
         mimeType: 'audio/webm'
@@ -268,27 +205,21 @@ export function VoiceControl() {
       };
 
       mediaRecorder.onstop = async () => {
-        if (audioChunksRef.current.length === 0) {
-          console.log("No hay datos de audio para procesar");
-          return;
-        }
-
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         audioChunksRef.current = [];
-
-        if (audioContextRef.current) {
-          audioContextRef.current.close();
-          audioContextRef.current = null;
-        }
-
         await processAudioCommand(audioBlob);
       };
 
       mediaRecorderRef.current = mediaRecorder;
-      recordingStartRef.current = Date.now();
       mediaRecorderRef.current.start();
       setIsRecording(true);
-      requestAnimationFrame(checkForSilence);
+
+      // Detener la grabación automáticamente después de 3 segundos
+      setTimeout(() => {
+        if (mediaRecorderRef.current && isRecording) {
+          mediaRecorderRef.current.stop();
+        }
+      }, 3000);
 
       toast({ 
         title: "Control de voz activado",
@@ -310,8 +241,6 @@ export function VoiceControl() {
       mediaRecorderRef.current.stop();
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
-      silenceStartRef.current = null;
-      recordingStartRef.current = null;
       toast({ title: "Procesando comando de voz..." });
     }
   };
@@ -337,9 +266,6 @@ export function VoiceControl() {
     return () => {
       if (mediaRecorderRef.current && isRecording) {
         mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
-      }
-      if (audioContextRef.current) {
-        audioContextRef.current.close();
       }
     };
   }, []);
