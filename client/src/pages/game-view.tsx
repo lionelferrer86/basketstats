@@ -62,8 +62,8 @@ export default function GameView() {
   }
 
   // Find the teams
-  const homeTeam = teams.find(t => t.id === currentGame.homeTeamId);
-  const awayTeam = teams.find(t => t.id === currentGame.awayTeamId);
+  const homeTeam = teams.find(t => Number(t.id) === Number(currentGame.homeTeamId));
+  const awayTeam = teams.find(t => Number(t.id) === Number(currentGame.awayTeamId));
 
   // Show error if teams are not found
   if (!homeTeam || !awayTeam) {
@@ -83,12 +83,12 @@ export default function GameView() {
 
   // Filter players based on team IDs and ensure they have required data
   const homePlayers = gamePlayers
-    .filter(p => Number(p.team) === currentGame.homeTeamId)
+    .filter(p => Number(p.team) === Number(currentGame.homeTeamId))
     .filter(p => p.name && p.number)
     .sort((a, b) => a.number - b.number);
 
   const awayPlayers = gamePlayers
-    .filter(p => Number(p.team) === currentGame.awayTeamId)
+    .filter(p => Number(p.team) === Number(currentGame.awayTeamId))
     .filter(p => p.name && p.number)
     .sort((a, b) => a.number - b.number);
 
