@@ -21,7 +21,6 @@ export default function GameView() {
 
   const { data: players = [] } = useQuery<Player[]>({
     queryKey: ["/api/players"],
-    enabled: !!selectedTeams.home || !!selectedTeams.away,
   });
 
   const { data: teams = [] } = useQuery({
@@ -44,7 +43,7 @@ export default function GameView() {
 
         setSelectedTeams({
           home: homeTeam.id,
-          away: awayTeam.id
+          away: homeTeam.id
         });
       }
     }
@@ -81,7 +80,7 @@ export default function GameView() {
             <div className="space-y-4">
               <h2 className="text-xl font-bold">{teamNames.home}</h2>
               <PlayerStats
-                players={players?.filter(p => p.team === selectedTeams.home?.toString()) || []}
+                players={players || []}
                 gameId={currentGame.id}
               />
             </div>
@@ -90,7 +89,7 @@ export default function GameView() {
             <div className="space-y-4">
               <h2 className="text-xl font-bold">{teamNames.away}</h2>
               <PlayerStats
-                players={players?.filter(p => p.team === selectedTeams.away?.toString()) || []}
+                players={players || []}
                 gameId={currentGame.id}
               />
             </div>
