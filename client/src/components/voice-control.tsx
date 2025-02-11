@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card } from "@/components/ui/card";
 import { Mic, MicOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -12,6 +12,8 @@ export function VoiceControl() {
   const [recognition, setRecognition] = useState<any>(null);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [isReconnecting, setIsReconnecting] = useState(false);
+  const retryCountRef = useRef(0);
+  const maxRetries = 3;
   const { toast } = useToast();
   const { teamNames, selectedTeams } = useTeamNames();
 
@@ -121,6 +123,7 @@ export function VoiceControl() {
     recognition.onstart = () => {
       console.log("Reconocimiento de voz iniciado");
       setIsListening(true);
+      retryCountRef.current = 0; // Reiniciar contador de intentos al iniciar exitosamente
       setIsReconnecting(false);
     };
 
@@ -147,29 +150,42 @@ export function VoiceControl() {
       switch (event.error) {
         case 'not-allowed':
           errorMessage = "No se otorgaron permisos para el micrófono";
+          setIsListening(false);
           break;
         case 'no-speech':
           errorMessage = "No se detectó ningún comando de voz";
+          setIsListening(false);
           break;
         case 'audio-capture':
           errorMessage = "No se pudo acceder al micrófono";
+          setIsListening(false);
           break;
         case 'network':
-          errorMessage = "Error de red al procesar el audio. Intentando reconectar...";
-          setIsReconnecting(true);
-          // Intentar reiniciar el reconocimiento después de un error de red
-          setTimeout(() => {
-            if (recognition) {
-              try {
-                recognition.start();
-              } catch (error) {
-                console.error("Error al reiniciar el reconocimiento:", error);
+          retryCountRef.current += 1;
+          if (retryCountRef.current <= maxRetries) {
+            errorMessage = `Error de red al procesar el audio. Intento ${retryCountRef.current} de ${maxRetries}...`;
+            setIsReconnecting(true);
+            // Intentar reiniciar el reconocimiento después de un error de red con delay progresivo
+            setTimeout(() => {
+              if (recognition) {
+                try {
+                  recognition.start();
+                } catch (error) {
+                  console.error("Error al reiniciar el reconocimiento:", error);
+                  setIsListening(false);
+                  setIsReconnecting(false);
+                }
               }
-            }
-          }, 1000);
+            }, 2000 * retryCountRef.current); // Incrementar el delay con cada intento
+          } else {
+            errorMessage = "Se alcanzó el límite de intentos de reconexión. Por favor, intenta de nuevo más tarde.";
+            setIsListening(false);
+            setIsReconnecting(false);
+          }
           break;
         default:
           errorMessage = `Error: ${event.error}`;
+          setIsListening(false);
       }
 
       toast({
@@ -177,10 +193,6 @@ export function VoiceControl() {
         description: errorMessage,
         variant: "destructive"
       });
-
-      if (event.error !== 'network') {
-        setIsListening(false);
-      }
     };
 
     recognition.onend = () => {
@@ -256,6 +268,7 @@ export function VoiceControl() {
           throw new Error("No se otorgaron permisos para el micrófono");
         }
 
+        retryCountRef.current = 0; // Reiniciar contador de intentos
         recognition.start();
         toast({ 
           title: "Control de voz activado",
@@ -270,6 +283,7 @@ export function VoiceControl() {
         variant: "destructive"
       });
       setIsListening(false);
+      setIsReconnecting(false);
     }
   };
 
@@ -283,6 +297,7 @@ export function VoiceControl() {
             className={`p-2 rounded-full ${
               isListening ? "bg-[#C9082A]" : "bg-[#17408B]"
             } text-white hover:opacity-90 transition-opacity`}
+            disabled={isReconnecting}
           >
             {isListening ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
           </button>
