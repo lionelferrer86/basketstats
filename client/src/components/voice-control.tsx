@@ -199,14 +199,7 @@ export function VoiceControl() {
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          sampleRate: 16000,
-          sampleSize: 16,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        }
+        audio: true
       });
 
       setHasPermission(true);
@@ -222,13 +215,11 @@ export function VoiceControl() {
         }
       };
 
-      mediaRecorder.onerror = (event) => {
-        console.error("Error en MediaRecorder:", event);
-        toast({
-          title: "Error en la grabación",
-          description: "Hubo un problema al grabar el audio",
-          variant: "destructive"
-        });
+      mediaRecorder.onstop = () => {
+        // Process audio when recording stops
+        if (audioBufferRef.current.length > 0) {
+          processAudioBuffer();
+        }
       };
 
       mediaRecorderRef.current = mediaRecorder;
@@ -237,9 +228,7 @@ export function VoiceControl() {
 
       // Detener la grabación después de 3 segundos
       recordingTimeoutRef.current = setTimeout(() => {
-        if (mediaRecorderRef.current?.state === "recording") {
-          stopRecording();
-        }
+        stopRecording();
       }, 3000);
 
       toast({
@@ -258,18 +247,17 @@ export function VoiceControl() {
   };
 
   const stopRecording = () => {
+    // Limpiar el timeout si existe
     if (recordingTimeoutRef.current) {
       clearTimeout(recordingTimeoutRef.current);
+      recordingTimeoutRef.current = undefined;
     }
 
+    // Detener la grabación si está activa
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
-
-      if (audioBufferRef.current.length > 0) {
-        processAudioBuffer();
-      }
     }
   };
 
@@ -290,13 +278,14 @@ export function VoiceControl() {
     }
   };
 
+  // Cleanup effect
   useEffect(() => {
     return () => {
-      if (mediaRecorderRef.current && isRecording) {
-        mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
-      }
       if (recordingTimeoutRef.current) {
         clearTimeout(recordingTimeoutRef.current);
+      }
+      if (mediaRecorderRef.current && isRecording) {
+        mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       }
     };
   }, []);
