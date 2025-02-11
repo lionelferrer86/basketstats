@@ -16,7 +16,7 @@ import type { GamePlayer, Game } from "@shared/schema";
 
 interface PlayerStatsProps {
   players: GamePlayer[];
-  gameId?: number;
+  gameId: number;
 }
 
 function StatsDialog({ player, isOpen, onClose }: {
@@ -71,7 +71,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
   const MAX_FOULS = 5;
 
   const { data: currentGame } = useQuery<Game>({
-    queryKey: ["/api/games", Number(gameId)],
+    queryKey: ["/api/games", gameId],
     enabled: !!gameId,
   });
 
@@ -109,7 +109,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
           points,
           rebounds,
           assists,
-          gameId: gameId,
+          gameId,
         }),
       });
 

@@ -55,14 +55,17 @@ export default function GameView() {
     return <div className="p-8 text-center">Cargando...</div>;
   }
 
-  // Filter players based on team IDs
-  const homePlayers = gamePlayers.filter(p => 
-    p.team === currentGame.homeTeamId.toString()
-  ).sort((a, b) => a.number - b.number);
+  // Ensure we have valid team IDs before filtering
+  const homeTeamId = currentGame.homeTeamId.toString();
+  const awayTeamId = currentGame.awayTeamId.toString();
 
-  const awayPlayers = gamePlayers.filter(p => 
-    p.team === currentGame.awayTeamId.toString()
-  ).sort((a, b) => a.number - b.number);
+  const homePlayers = gamePlayers
+    .filter(p => p.team === homeTeamId)
+    .sort((a, b) => a.number - b.number);
+
+  const awayPlayers = gamePlayers
+    .filter(p => p.team === awayTeamId)
+    .sort((a, b) => a.number - b.number);
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] pb-8">
