@@ -28,6 +28,10 @@ export function EventList() {
     if (event.eventType.includes('Límite de faltas colectivas')) {
       return 'bg-red-50 text-red-700';
     }
+    // Si es el fin de un cuarto, mostrar en verde
+    if (event.eventType.includes('Fin del')) {
+      return 'bg-green-50 text-green-700';
+    }
     // Si es una falta personal que resulta en expulsión (5 faltas)
     const faltaMatch = event.eventType.match(/cometió una falta \((\d+)/);
     if (faltaMatch) {
