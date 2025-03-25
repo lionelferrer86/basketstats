@@ -90,8 +90,17 @@ Solo responde con el JSON, sin texto adicional.`
   }
 }
 
-async function generateGameChronicle(game: any, events: any[], teamNames: { home: string, away: string }) {
+async function generateGameChronicle(game: any, events: any[], teamNames: { home: string, away: string }, players: any[]) {
   try {
+    // Encontrar los goleadores de cada equipo
+    const homePlayers = players.filter(p => parseInt(p.team) === game.homeTeamId);
+    const awayPlayers = players.filter(p => parseInt(p.team) === game.awayTeamId);
+
+    const homeTopScorer = homePlayers.reduce((max, player) => 
+      player.points > max.points ? player : max, homePlayers[0]);
+    const awayTopScorer = awayPlayers.reduce((max, player) => 
+      player.points > max.points ? player : max, awayPlayers[0]);
+
     const response = await openai.chat.completions.create({
       model: "gpt-3.5-turbo-0125",
       messages: [
@@ -100,18 +109,22 @@ async function generateGameChronicle(game: any, events: any[], teamNames: { home
           content: `Eres un periodista deportivo especializado en baloncesto. 
 Tu tarea es escribir una crónica deportiva emotiva y profesional sobre un partido de baloncesto.
 Usa un estilo periodístico, enfocándote en los momentos más destacados y la narrativa del juego.
-La crónica debe tener 3-4 párrafos.`
+La crónica debe tener 2-3 párrafos y no exceder los 1000 caracteres.
+Al final, SIEMPRE destaca a los máximos anotadores de cada equipo.`
         },
         {
           role: "user",
           content: `Escribe una crónica del partido entre ${teamNames.home} y ${teamNames.away}.
 Resultado final: ${teamNames.home} ${game.homeScore} - ${game.awayScore} ${teamNames.away}
-Eventos destacados del partido:
-${events
-  .map(e => `- ${e.eventType}`)
-  .join('\n')}
 
-Escribe la crónica en español, usando un estilo periodístico profesional.`
+Eventos destacados del partido:
+${events.map(e => `- ${e.eventType}`).join('\n')}
+
+Máximos anotadores:
+- ${teamNames.home}: ${homeTopScorer?.name} con ${homeTopScorer?.points} puntos
+- ${teamNames.away}: ${awayTopScorer?.name} con ${awayTopScorer?.points} puntos
+
+Escribe la crónica en español, usando un estilo periodístico profesional. No excedas los 1000 caracteres.`
         }
       ]
     });
@@ -435,8 +448,15 @@ export function registerRoutes(app: Express): Server {
         return;
       }
 
+      // Si ya existe una crónica, devolverla
+      if (game.chronicle) {
+        res.json({ chronicle: game.chronicle });
+        return;
+      }
+
       const events = await storage.getEvents();
       const gameEvents = events.filter(e => e.gameId === game.id);
+      const players = await storage.getGamePlayers(game.id);
 
       // Obtener los nombres de los equipos
       const homeTeam = await storage.getTeam(game.homeTeamId);
@@ -449,7 +469,10 @@ export function registerRoutes(app: Express): Server {
       const chronicle = await generateGameChronicle(game, gameEvents, {
         home: homeTeam.name,
         away: awayTeam.name
-      });
+      }, players);
+
+      // Guardar la crónica en la base de datos
+      await storage.updateGameChronicle(game.id, chronicle);
 
       res.json({ chronicle });
     } catch (error: any) {
