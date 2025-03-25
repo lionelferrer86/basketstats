@@ -90,6 +90,39 @@ Solo responde con el JSON, sin texto adicional.`
   }
 }
 
+async function generateGameChronicle(game: any, events: any[], teamNames: { home: string, away: string }) {
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-3.5-turbo-0125",
+      messages: [
+        {
+          role: "system",
+          content: `Eres un periodista deportivo especializado en baloncesto. 
+Tu tarea es escribir una crónica deportiva emotiva y profesional sobre un partido de baloncesto.
+Usa un estilo periodístico, enfocándote en los momentos más destacados y la narrativa del juego.
+La crónica debe tener 3-4 párrafos.`
+        },
+        {
+          role: "user",
+          content: `Escribe una crónica del partido entre ${teamNames.home} y ${teamNames.away}.
+Resultado final: ${teamNames.home} ${game.homeScore} - ${game.awayScore} ${teamNames.away}
+Eventos destacados del partido:
+${events
+  .map(e => `- ${e.eventType}`)
+  .join('\n')}
+
+Escribe la crónica en español, usando un estilo periodístico profesional.`
+        }
+      ]
+    });
+
+    return response.choices[0].message.content || "No se pudo generar la crónica del partido.";
+  } catch (error: any) {
+    console.error("Error generando crónica:", error);
+    throw new Error("Error al generar la crónica del partido: " + error.message);
+  }
+}
+
 export function registerRoutes(app: Express): Server {
   app.get("/api/players", async (_req, res) => {
     const players = await storage.getPlayers();
@@ -390,6 +423,38 @@ export function registerRoutes(app: Express): Server {
     } catch (error: any) {
       res.status(500).json({
         message: error.message || "Error al avanzar al siguiente cuarto"
+      });
+    }
+  });
+
+  app.get("/api/games/:id/chronicle", async (req, res) => {
+    try {
+      const game = await storage.getGame(parseInt(req.params.id));
+      if (!game) {
+        res.status(404).json({ message: "Juego no encontrado" });
+        return;
+      }
+
+      const events = await storage.getEvents();
+      const gameEvents = events.filter(e => e.gameId === game.id);
+
+      // Obtener los nombres de los equipos
+      const homeTeam = await storage.getTeam(game.homeTeamId);
+      const awayTeam = await storage.getTeam(game.awayTeamId);
+      if (!homeTeam || !awayTeam) {
+        res.status(404).json({ message: "Equipos no encontrados" });
+        return;
+      }
+
+      const chronicle = await generateGameChronicle(game, gameEvents, {
+        home: homeTeam.name,
+        away: awayTeam.name
+      });
+
+      res.json({ chronicle });
+    } catch (error: any) {
+      res.status(500).json({
+        message: error.message || "Error al generar la crónica del partido"
       });
     }
   });

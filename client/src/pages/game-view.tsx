@@ -9,15 +9,19 @@ import { Scoreboard } from "@/components/scoreboard";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Flag, BarChart2, Timer } from "lucide-react";
+import { Flag, BarChart2, Timer, BookOpen } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
+import { GameChronicleDialog } from "@/components/game-chronicle-dialog";
+
 
 export default function GameView() {
   const { id } = useParams();
   const [showTeamStats, setShowTeamStats] = useState(false);
   const { setTeamNames, setSelectedTeams } = useTeamNames();
   const { toast } = useToast();
+  const [showChronicle, setShowChronicle] = useState(false);
+  const [chronicle, setChronicle] = useState("");
 
   // Get current game
   const { data: currentGame, isLoading: isLoadingGame } = useQuery<Game>({
@@ -89,6 +93,28 @@ export default function GameView() {
     },
   });
 
+  const getChronicle = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/games/${currentGame?.id}/chronicle`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message);
+      }
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setChronicle(data.chronicle);
+      setShowChronicle(true);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al generar la crónica",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   useEffect(() => {
     if (currentGame && teams.length > 0) {
       const homeTeam = teams.find((t) => t.id === currentGame.homeTeamId);
@@ -154,7 +180,7 @@ export default function GameView() {
               setShowStats={setShowTeamStats}
             />
             <div className="flex flex-col gap-2">
-              {!isGameFinished && (
+              {!isGameFinished ? (
                 <>
                   <Button 
                     onClick={() => nextQuarter.mutate()}
@@ -171,6 +197,15 @@ export default function GameView() {
                     Finalizar Partido
                   </Button>
                 </>
+              ) : (
+                <Button
+                  onClick={() => getChronicle.mutate()}
+                  className="ml-4 bg-[#17408B] hover:bg-opacity-90"
+                  disabled={getChronicle.isPending}
+                >
+                  <BookOpen className="h-4 w-4 mr-2" />
+                  {getChronicle.isPending ? "Generando..." : "Leer Crónica"}
+                </Button>
               )}
               <Button onClick={() => setShowTeamStats(true)} className="ml-4">
                 <BarChart2 className="h-4 w-4 mr-2" />
@@ -212,6 +247,11 @@ export default function GameView() {
             isOpen={showTeamStats}
             onClose={() => setShowTeamStats(false)}
             players={players}
+          />
+          <GameChronicleDialog
+            isOpen={showChronicle}
+            onClose={() => setShowChronicle(false)}
+            chronicle={chronicle}
           />
         </div>
       </div>
