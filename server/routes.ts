@@ -110,7 +110,12 @@ async function generateGameChronicle(game: any, events: any[], teamNames: { home
 Tu tarea es escribir una crónica deportiva emotiva y profesional sobre un partido de baloncesto.
 Usa un estilo periodístico, enfocándote en los momentos más destacados y la narrativa del juego.
 La crónica debe tener 2-3 párrafos y no exceder los 1000 caracteres.
-Al final, SIEMPRE destaca a los máximos anotadores de cada equipo.`
+
+REGLAS IMPORTANTES:
+1. Menciona al menos 2-3 eventos específicos del juego (puntos clave, jugadas destacadas)
+2. Menciona acciones destacadas de otros jugadores además de los máximos anotadores
+3. Al final, en un ÚNICO renglón separado, menciona a los máximos anotadores de cada equipo en este formato exacto:
+   "Máximos anotadores: [Nombre Jugador Local] ([Equipo Local]) con [X] puntos y [Nombre Jugador Visitante] ([Equipo Visitante]) con [Y] puntos."`
         },
         {
           role: "user",
@@ -121,8 +126,8 @@ Eventos destacados del partido:
 ${events.map(e => `- ${e.eventType}`).join('\n')}
 
 Máximos anotadores:
-- ${teamNames.home}: ${homeTopScorer?.name} con ${homeTopScorer?.points} puntos
-- ${teamNames.away}: ${awayTopScorer?.name} con ${awayTopScorer?.points} puntos
+${homeTopScorer?.name} (${teamNames.home}): ${homeTopScorer?.points} puntos
+${awayTopScorer?.name} (${teamNames.away}): ${awayTopScorer?.points} puntos
 
 Escribe la crónica en español, usando un estilo periodístico profesional. No excedas los 1000 caracteres.`
         }
