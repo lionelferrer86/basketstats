@@ -96,22 +96,14 @@ export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogPro
 
   const homePlayers = players
     .filter(p => {
-      // Incluir jugadores que ya no pertenecen a ningún equipo (team="") pero tienen originalTeam
-      if (p.team === "" && p.originalTeam) {
-        // Usar originalTeam para determinar a qué equipo pertenecía
-        return p.originalTeam === selectedTeams.home?.toString();
-      }
+      // Ya que no tenemos originalTeam, sólo usamos el campo team actual
       return p.team === selectedTeams.home?.toString();
     })
     .sort((a, b) => a.number - b.number);
 
   const awayPlayers = players
     .filter(p => {
-      // Incluir jugadores que ya no pertenecen a ningún equipo (team="") pero tienen originalTeam
-      if (p.team === "" && p.originalTeam) {
-        // Usar originalTeam para determinar a qué equipo pertenecía
-        return p.originalTeam === selectedTeams.away?.toString();
-      }
+      // Ya que no tenemos originalTeam, sólo usamos el campo team actual
       return p.team === selectedTeams.away?.toString();
     })
     .sort((a, b) => a.number - b.number);

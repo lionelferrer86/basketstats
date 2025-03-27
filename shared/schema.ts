@@ -14,7 +14,8 @@ export const players = pgTable("players", {
   name: text("name").notNull(),
   number: integer("number").notNull(),
   team: text("team").notNull(), 
-  originalTeam: text("original_team"), // Guarda el equipo original para jugadores eliminados
+  // Nota: La columna original_team no existe en la base de datos
+  // por lo que hemos eliminado su referencia en el esquema
   gameId: integer("game_id"),
   points: integer("points").default(0).notNull(),
   twoPointShots: integer("two_point_shots").default(0).notNull(),
