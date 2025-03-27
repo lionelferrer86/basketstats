@@ -21,17 +21,39 @@ export function VoiceControl() {
     queryKey: ["/api/games"],
   });
 
-  // Obtener el juego activo, independientemente de su estado, para mostrar los controles o mensaje de error
-  const currentGame = games.find(
+  // Obtener el juego activo entre los equipos seleccionados
+  // Primero buscar un partido en progreso (prioridad)
+  const inProgressGame = games.find(
     g =>
       g.homeTeamId === selectedTeams.home &&
-      g.awayTeamId === selectedTeams.away
+      g.awayTeamId === selectedTeams.away &&
+      g.status === "in_progress"
   );
   
+  // Si no hay partido en progreso, buscar partido pendiente
+  const pendingGame = games.find(
+    g =>
+      g.homeTeamId === selectedTeams.home &&
+      g.awayTeamId === selectedTeams.away &&
+      g.status === "pending"
+  );
+  
+  // Si no hay en progreso ni pendiente, mostrar el finalizado (solo para información)
+  const finishedGame = games.find(
+    g =>
+      g.homeTeamId === selectedTeams.home &&
+      g.awayTeamId === selectedTeams.away &&
+      g.status === "finished"
+  );
+  
+  // Usar el partido en progreso, luego el pendiente, luego el finalizado
+  const currentGame = inProgressGame || pendingGame || finishedGame;
+  
+  // Determinar si el partido actual está finalizado
   const isGameFinished = currentGame?.status === "finished";
   
-  // Solo para acciones, usar el juego si está activo
-  const activeGame = isGameFinished ? null : currentGame;
+  // Solo para acciones, usar el juego si está activo (in_progress)
+  const activeGame = inProgressGame || pendingGame;
 
   const { data: players = [] } = useQuery<Player[]>({
     queryKey: [`/api/games/${activeGame?.id}/players`],
@@ -327,10 +349,10 @@ export function VoiceControl() {
       <div className="p-3 text-sm text-gray-500">
         {!currentGame ? (
           "Selecciona un juego para usar el control de voz"
-        ) : isGameFinished ? (
-          "El partido ha finalizado, no se pueden registrar más eventos"
+        ) : isGameFinished && !activeGame ? (
+          "El partido ha finalizado, no se pueden registrar más eventos. Puedes iniciar uno nuevo entre estos equipos desde la página de partidos."
         ) : !activeGame ? (
-          "El juego no está activo"
+          "El juego requiere ser activado. Ve a la página de partidos y cambia su estado a 'En progreso'."
         ) : isRecording ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
