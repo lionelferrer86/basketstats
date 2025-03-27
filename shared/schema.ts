@@ -18,8 +18,10 @@ export const players = pgTable("players", {
   points: integer("points").default(0).notNull(),
   twoPointShots: integer("two_point_shots").default(0).notNull(),
   threePointShots: integer("three_point_shots").default(0).notNull(),
+  onePointShots: integer("one_point_shots").default(0).notNull(),
   rebounds: integer("rebounds").default(0).notNull(),
   assists: integer("assists").default(0).notNull(),
+  blocks: integer("blocks").default(0).notNull(),
   fouls: integer("fouls").default(0).notNull(),
 });
 
@@ -61,8 +63,10 @@ export const insertPlayerSchema = createInsertSchema(players).omit({
   points: true,
   twoPointShots: true,
   threePointShots: true,
+  onePointShots: true,
   rebounds: true,
   assists: true,
+  blocks: true,
   fouls: true
 });
 

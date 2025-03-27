@@ -19,6 +19,8 @@ export interface IStorage {
     assists?: number,
     isTwoPointer?: boolean,
     isThreePointer?: boolean,
+    isOnePointer?: boolean,
+    blocks?: number,
     fouls?: number
   ): Promise<Player>;
   getEvents(): Promise<GameEvent[]>;
@@ -84,8 +86,10 @@ export class DatabaseStorage implements IStorage {
         points: 0,
         twoPointShots: 0,
         threePointShots: 0,
+        onePointShots:0,
         rebounds: 0,
         assists: 0,
+        blocks: 0,
         fouls: 0
       })
       .returning();
@@ -99,6 +103,8 @@ export class DatabaseStorage implements IStorage {
     assists?: number,
     isTwoPointer?: boolean,
     isThreePointer?: boolean,
+    isOnePointer?: boolean,
+    blocks?: number,
     fouls?: number
   ): Promise<Player> {
     const player = await this.getPlayer(playerId);
@@ -112,6 +118,8 @@ export class DatabaseStorage implements IStorage {
         assists: assists !== undefined ? player.assists + assists : player.assists,
         twoPointShots: isTwoPointer ? player.twoPointShots + 1 : player.twoPointShots,
         threePointShots: isThreePointer ? player.threePointShots + 1 : player.threePointShots,
+        onePointShots: isOnePointer ? player.onePointShots + 1 : player.onePointShots,
+        blocks: blocks !== undefined ? player.blocks + blocks : player.blocks,
         fouls: fouls !== undefined ? player.fouls + fouls : player.fouls
       })
       .where(eq(players.id, playerId))
@@ -176,7 +184,7 @@ export class DatabaseStorage implements IStorage {
         eventType += 'dio una asistencia';
         await this.updatePlayerStats(player.id, undefined, undefined, 1);
       } else if (event.eventType.toLowerCase().includes('falta')) {
-        const updatedPlayer = await this.updatePlayerStats(player.id, undefined, undefined, undefined, undefined, undefined, 1);
+        const updatedPlayer = await this.updatePlayerStats(player.id, undefined, undefined, undefined, undefined, undefined, undefined, undefined, 1);
         const numFaltas = updatedPlayer.fouls;
 
         // Actualizar faltas colectivas del cuarto
@@ -308,8 +316,10 @@ export class DatabaseStorage implements IStorage {
           points: 0,
           twoPointShots: 0,
           threePointShots: 0,
+          onePointShots: 0,
           rebounds: 0,
           assists: 0,
+          blocks: 0,
           fouls: 0
         })
         .where(eq(players.id, player.id));

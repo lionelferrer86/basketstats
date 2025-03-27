@@ -29,11 +29,13 @@ function TeamTable({ players }: { players: Player[] }) {
       points: acc.points + (player.points || 0),
       twoPointShots: acc.twoPointShots + (player.twoPointShots || 0),
       threePointShots: acc.threePointShots + (player.threePointShots || 0),
+      onePointShots: acc.onePointShots + (player.onePointShots || 0),
       rebounds: acc.rebounds + (player.rebounds || 0),
       assists: acc.assists + (player.assists || 0),
+      blocks: acc.blocks + (player.blocks || 0),
       fouls: acc.fouls + (player.fouls || 0),
     }),
-    { points: 0, twoPointShots: 0, threePointShots: 0, rebounds: 0, assists: 0, fouls: 0 }
+    { points: 0, twoPointShots: 0, threePointShots: 0, onePointShots: 0, rebounds: 0, assists: 0, blocks: 0, fouls: 0 }
   );
 
   return (
@@ -42,10 +44,12 @@ function TeamTable({ players }: { players: Player[] }) {
         <TableRow>
           <TableHead>Jugador</TableHead>
           <TableHead className="text-right">Puntos</TableHead>
+          <TableHead className="text-right">Tiros 1P</TableHead>
           <TableHead className="text-right">Tiros 2P</TableHead>
           <TableHead className="text-right">Tiros 3P</TableHead>
           <TableHead className="text-right">Rebotes</TableHead>
           <TableHead className="text-right">Asistencias</TableHead>
+          <TableHead className="text-right">Tapones</TableHead>
           <TableHead className="text-right">Faltas</TableHead>
         </TableRow>
       </TableHeader>
@@ -56,10 +60,12 @@ function TeamTable({ players }: { players: Player[] }) {
               #{player.number} {player.name}
             </TableCell>
             <TableCell className="text-right">{player.points || 0}</TableCell>
+            <TableCell className="text-right">{player.onePointShots || 0}</TableCell>
             <TableCell className="text-right">{player.twoPointShots || 0}</TableCell>
             <TableCell className="text-right">{player.threePointShots || 0}</TableCell>
             <TableCell className="text-right">{player.rebounds || 0}</TableCell>
             <TableCell className="text-right">{player.assists || 0}</TableCell>
+            <TableCell className="text-right">{player.blocks || 0}</TableCell>
             <TableCell className="text-right">{player.fouls || 0}</TableCell>
           </TableRow>
         ))}
@@ -67,10 +73,12 @@ function TeamTable({ players }: { players: Player[] }) {
         <TableRow className="font-bold bg-gray-50">
           <TableCell>TOTAL EQUIPO</TableCell>
           <TableCell className="text-right">{totals.points}</TableCell>
+          <TableCell className="text-right">{totals.onePointShots}</TableCell>
           <TableCell className="text-right">{totals.twoPointShots}</TableCell>
           <TableCell className="text-right">{totals.threePointShots}</TableCell>
           <TableCell className="text-right">{totals.rebounds}</TableCell>
           <TableCell className="text-right">{totals.assists}</TableCell>
+          <TableCell className="text-right">{totals.blocks}</TableCell>
           <TableCell className="text-right">{totals.fouls}</TableCell>
         </TableRow>
       </TableBody>

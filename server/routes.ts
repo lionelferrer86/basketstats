@@ -23,9 +23,11 @@ async function interpretVoiceCommand(command: string, teamNames: { home: string;
 EVENTOS DISPONIBLES:
 1. Canasta de 3 puntos → "Anotación de 3 puntos" (points: 3)
 2. Canasta de 2 puntos → "Anotación de 2 puntos" (points: 2)
-3. Rebote → "Capturó un rebote" (rebounds: 1)
-4. Asistencia → "Dio una asistencia" (assists: 1)
-5. Falta → "falta"
+3. Tiro libre → "Anotación de 1 punto" (points: 1)
+4. Rebote → "Capturó un rebote" (rebounds: 1)
+5. Asistencia → "Dio una asistencia" (assists: 1)
+6. Tapón → "Realizó un tapón" (blocks: 1)
+7. Falta → "falta"
 
 REGLAS:
 1. Número del jugador:
@@ -43,6 +45,7 @@ REGLAS:
 3. Tipo de canasta:
    - "triple", "tres", "3 puntos" → "Anotación de 3 puntos"
    - "doble", "dos", "2 puntos", "canasta" → "Anotación de 2 puntos"
+   - "tiro libre", "libre", "uno", "1 punto" → "Anotación de 1 punto"
 
 IMPORTANTE: Si no puedes extraer un número de jugador válido o identificar claramente la acción, devuelve null.
 
@@ -53,7 +56,8 @@ Devuelve un JSON con esta estructura:
   "eventType": tipo exacto del evento,
   "points": número (solo para canastas),
   "rebounds": número (solo para rebotes),
-  "assists": número (solo para asistencias)
+  "assists": número (solo para asistencias),
+  "blocks": número (solo para tapones)
 }
 
 Solo responde con el JSON, sin texto adicional.`
