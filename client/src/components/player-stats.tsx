@@ -35,7 +35,11 @@ function StatsDialog({ player, isOpen, onClose }: {
             <div className="text-2xl font-bold mb-1">{player.points}</div>
             <div className="text-sm text-gray-500">Puntos Totales</div>
           </div>
-          <div className="grid grid-cols-2 gap-4 border-b pb-4">
+          <div className="grid grid-cols-3 gap-4 border-b pb-4">
+            <div className="text-center">
+              <div className="text-xl font-bold">{player.onePointShots}</div>
+              <div className="text-sm text-gray-500">Tiros de 1pt</div>
+            </div>
             <div className="text-center">
               <div className="text-xl font-bold">{player.twoPointShots}</div>
               <div className="text-sm text-gray-500">Tiros de 2pts</div>
@@ -45,7 +49,7 @@ function StatsDialog({ player, isOpen, onClose }: {
               <div className="text-sm text-gray-500">Tiros de 3pts</div>
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-4 gap-4">
             <div className="text-center">
               <div className="text-xl font-bold">{player.rebounds}</div>
               <div className="text-sm text-gray-500">Rebotes</div>
@@ -53,6 +57,10 @@ function StatsDialog({ player, isOpen, onClose }: {
             <div className="text-center">
               <div className="text-xl font-bold">{player.assists}</div>
               <div className="text-sm text-gray-500">Asistencias</div>
+            </div>
+            <div className="text-center">
+              <div className="text-xl font-bold">{player.blocks}</div>
+              <div className="text-sm text-gray-500">Tapones</div>
             </div>
             <div className="text-center">
               <div className="text-xl font-bold">{player.fouls}</div>
@@ -84,12 +92,14 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
       points,
       rebounds,
       assists,
+      blocks,
     }: {
       player: Player;
       eventType: string;
       points?: number;
       rebounds?: number;
       assists?: number;
+      blocks?: number;
     }) => {
       if (!gameId) {
         throw new Error("No hay un juego activo");
@@ -109,6 +119,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
           points,
           rebounds,
           assists,
+          blocks,
           gameId,
         }),
       });
@@ -240,6 +251,18 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
                       size="sm"
                       onClick={() => addEvent.mutateAsync({
                         player,
+                        eventType: "Anotación de 1 punto",
+                        points: 1,
+                      })}
+                      className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
+                      disabled={hasFouledOut || isGameFinished}
+                    >
+                      +1
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => addEvent.mutateAsync({
+                        player,
                         eventType: "Capturó un rebote",
                         rebounds: 1,
                       })}
@@ -259,6 +282,18 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
                       disabled={hasFouledOut || isGameFinished}
                     >
                       AST
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => addEvent.mutateAsync({
+                        player,
+                        eventType: "Realizó un tapón",
+                        blocks: 1,
+                      })}
+                      className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
+                      disabled={hasFouledOut || isGameFinished}
+                    >
+                      BLK
                     </Button>
                     <Button
                       size="sm"
