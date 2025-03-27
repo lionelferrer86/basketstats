@@ -4,6 +4,8 @@ import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { insertPlayerSchema, insertEventSchema, insertTeamSchema, insertGameSchema } from "@shared/schema";
 import OpenAI from "openai";
+import jwt from "jsonwebtoken";
+import crypto from "crypto";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY?.trim(),
@@ -167,7 +169,35 @@ IMPORTANTE: NO MENCIONES a aficionados, espectadores, público o gradas. Enfóca
   }
 }
 
+// Secret para firmar los tokens JWT
+const JWT_SECRET = crypto.randomBytes(32).toString('hex');
+
 export function registerRoutes(app: Express): Server {
+  // Ruta de autenticación
+  app.post("/api/auth/login", async (req, res) => {
+    const { password } = req.body;
+    
+    if (!password) {
+      return res.status(400).json({ message: "La contraseña es requerida" });
+    }
+    
+    const appPassword = process.env.APP_PASSWORD;
+    
+    if (!appPassword) {
+      console.error("No se ha configurado la contraseña de la aplicación (APP_PASSWORD)");
+      return res.status(500).json({ message: "Error de configuración del servidor" });
+    }
+    
+    if (password !== appPassword) {
+      console.log("Intento de acceso fallido con contraseña incorrecta");
+      return res.status(401).json({ message: "Contraseña incorrecta" });
+    }
+    
+    // Crear un token JWT que expire en 7 días
+    const token = jwt.sign({}, JWT_SECRET, { expiresIn: '7d' });
+    
+    res.json({ token });
+  });
   app.get("/api/players", async (_req, res) => {
     const players = await storage.getPlayers();
     res.json(players);
