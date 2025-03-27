@@ -27,7 +27,7 @@ export function EventList() {
   // Mutación para eliminar un evento
   const deleteEventMutation = useMutation({
     mutationFn: async (eventId: number) => {
-      return await apiRequest(`/api/events/${eventId}`, "DELETE");
+      return await apiRequest("DELETE", `/api/events/${eventId}`);
     },
     onSuccess: () => {
       toast({
