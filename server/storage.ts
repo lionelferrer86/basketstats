@@ -45,7 +45,57 @@ export interface IStorage {
 
 export class DatabaseStorage implements IStorage {
   async getPlayers(): Promise<Player[]> {
-    return await db.select().from(players);
+    // Obtenemos todos los jugadores
+    const allPlayers = await db.select().from(players);
+    
+    // Obtenemos los jugadores que están en partidos activos
+    const activeGames = await db
+      .select()
+      .from(games)
+      .where(eq(games.status, 'in_progress'));
+    
+    const activeGameIds = new Set(activeGames.map(g => g.id));
+    
+    // En lugar de usar un Map, usamos un objeto para evitar problemas con TypeScript
+    const uniquePlayers: Record<string, Player> = {};
+    
+    // 1. Primero incluimos jugadores en partidos activos
+    allPlayers
+      .filter(p => p.gameId !== null && activeGameIds.has(p.gameId))
+      .forEach(p => {
+        const key = `${p.name}-${p.number}-${p.team}`;
+        uniquePlayers[key] = p;
+      });
+    
+    // 2. Luego incluimos jugadores que no están en ningún partido
+    allPlayers
+      .filter(p => p.gameId === null)
+      .forEach(p => {
+        const key = `${p.name}-${p.number}-${p.team}`;
+        if (!uniquePlayers[key]) {
+          uniquePlayers[key] = p;
+        }
+      });
+    
+    // 3. Para el resto, tomamos el más reciente por ID (mayor ID)
+    const processedKeys = new Set(Object.keys(uniquePlayers));
+    
+    const remainingPlayers = allPlayers
+      .filter(p => {
+        const key = `${p.name}-${p.number}-${p.team}`;
+        return !processedKeys.has(key) && p.team !== ""; // Excluir jugadores eliminados
+      })
+      .sort((a, b) => b.id - a.id); // Ordenar por ID descendente (más recientes primero)
+    
+    remainingPlayers.forEach(player => {
+      const key = `${player.name}-${player.number}-${player.team}`;
+      if (!uniquePlayers[key]) {
+        uniquePlayers[key] = player;
+      }
+    });
+    
+    // Devolver los valores del objeto como array
+    return Object.values(uniquePlayers);
   }
 
   async getPlayer(id: number, team?: number): Promise<Player | undefined> {
