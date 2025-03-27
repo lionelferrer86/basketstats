@@ -25,13 +25,18 @@ export default function Login() {
           title: "Autenticación exitosa",
           description: "Bienvenido a la aplicación de estadísticas de baloncesto"
         });
-        setLocation('/');
+        
+        // Agregar un pequeño retraso para asegurar que la autenticación se actualice
+        setTimeout(() => {
+          setLocation('/');
+        }, 500);
       } else {
         toast({
           title: "Error de autenticación",
           description: "La contraseña es incorrecta",
           variant: "destructive"
         });
+        setIsLoggingIn(false);
       }
     } catch (error) {
       toast({
@@ -39,7 +44,6 @@ export default function Login() {
         description: "Ocurrió un error durante el inicio de sesión",
         variant: "destructive"
       });
-    } finally {
       setIsLoggingIn(false);
     }
   };

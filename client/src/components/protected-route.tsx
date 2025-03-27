@@ -13,7 +13,9 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   // Redirigir al login si no está autenticado
   if (!isLoading && !isAuthenticated) {
-    setLocation('/login');
+    setTimeout(() => {
+      setLocation('/login');
+    }, 0);
     return null;
   }
 

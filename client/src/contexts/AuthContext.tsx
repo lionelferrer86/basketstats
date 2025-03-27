@@ -15,11 +15,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Al iniciar, verificar si existe un token en localStorage
   useEffect(() => {
-    const token = localStorage.getItem('auth_token');
-    if (token) {
-      setIsAuthenticated(true);
-    }
-    setIsLoading(false);
+    const checkAuth = () => {
+      const token = localStorage.getItem('auth_token');
+      if (token) {
+        setIsAuthenticated(true);
+      } else {
+        setIsAuthenticated(false);
+      }
+      setIsLoading(false);
+    };
+    
+    checkAuth();
   }, []);
 
   const login = async (password: string): Promise<boolean> => {
