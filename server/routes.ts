@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { insertPlayerSchema, insertEventSchema, insertTeamSchema, insertGameSchema } from "@shared/schema";
 import OpenAI from "openai";
@@ -7,6 +8,24 @@ import OpenAI from "openai";
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY?.trim(),
 });
+
+// Lista de clientes WebSocket conectados (global para que sea accesible en toda la aplicación)
+const clients = new Map<WebSocket, { gameId?: number }>();
+
+// Función para enviar actualizaciones a los clientes suscritos a un juego específico
+function broadcastUpdate(gameId: number, type: string, data: any) {
+  const update = JSON.stringify({ type, data });
+  
+  console.log(`Enviando actualización de tipo ${type} para el juego ${gameId}`);
+  
+  // Enviar a todos los clientes suscritos a este juego
+  clients.forEach((client, ws) => {
+    // Si el cliente está suscrito a este juego y el socket está abierto
+    if (client.gameId === gameId && ws.readyState === WebSocket.OPEN) {
+      ws.send(update);
+    }
+  });
+}
 
 async function interpretVoiceCommand(command: string, teamNames: { home: string; away: string }) {
   try {
@@ -204,6 +223,18 @@ export function registerRoutes(app: Express): Server {
 
     try {
       const event = await storage.addEvent(result.data);
+      
+      // Emitir actualización en tiempo real
+      broadcastUpdate(event.gameId, 'new-event', event);
+      
+      // Si el evento afecta al puntaje, enviar también una actualización del juego
+      if (event.points) {
+        const game = await storage.getGame(event.gameId);
+        if (game) {
+          broadcastUpdate(event.gameId, 'game-update', game);
+        }
+      }
+      
       res.json(event);
     } catch (error: any) {
       res.status(500).json({
@@ -244,11 +275,12 @@ export function registerRoutes(app: Express): Server {
       }
 
       // Verificar si el jugador existe antes de procesar el comando
-      const teamId = interpretation.team === 'home' ? '1' : '2';
+      const teamIdStr = interpretation.team === 'home' ? '1' : '2';
+      const teamId = parseInt(teamIdStr);
 
       console.log("Buscando jugador:", {
         number: interpretation.playerId,
-        team: teamId,
+        team: teamIdStr,
         availablePlayers: await storage.getPlayers()
       });
 
@@ -366,7 +398,22 @@ export function registerRoutes(app: Express): Server {
 
   app.post("/api/games/:id/finish", async (req, res) => {
     try {
-      const game = await storage.updateGameStatus(parseInt(req.params.id), "finished");
+      const gameId = parseInt(req.params.id);
+      const game = await storage.updateGameStatus(gameId, "finished");
+      
+      // Registrar evento de finalización del partido
+      const event = await storage.addEvent({
+        playerId: null,
+        team: null,
+        eventType: "Fin del partido",
+        gameId: gameId
+      });
+      
+      // Enviar actualizaciones por WebSocket
+      broadcastUpdate(gameId, 'new-event', event);
+      broadcastUpdate(gameId, 'game-update', game);
+      broadcastUpdate(gameId, 'game-finished', { gameId });
+      
       res.json(game);
     } catch (error: any) {
       res.status(500).json({
@@ -432,15 +479,22 @@ export function registerRoutes(app: Express): Server {
         : `Over Time ${game.quarter - 4}`;
 
       // Registrar el evento de fin de cuarto
-      await storage.addEvent({
+      const event = await storage.addEvent({
         playerId: null, // Evento del sistema
         team: null, // Evento del sistema
         eventType: `Fin del ${quarterDescription}`,
         gameId: game.id
       });
+      
+      // Enviar la actualización del evento por WebSocket
+      broadcastUpdate(game.id, 'new-event', event);
 
       // Avanzar al siguiente cuarto
       const updatedGame = await storage.updateGameQuarter(game.id, game.quarter + 1);
+      
+      // Enviar la actualización del juego por WebSocket
+      broadcastUpdate(game.id, 'game-update', updatedGame);
+      
       res.json(updatedGame);
     } catch (error: any) {
       res.status(500).json({
@@ -492,5 +546,35 @@ export function registerRoutes(app: Express): Server {
   });
 
   const httpServer = createServer(app);
+  
+  // Configurar el servidor WebSocket
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  
+  wss.on('connection', (ws) => {
+    console.log('Cliente WebSocket conectado');
+    clients.set(ws, {});
+    
+    // Escuchar mensajes del cliente
+    ws.on('message', (message) => {
+      try {
+        const data = JSON.parse(message.toString());
+        
+        // Si el cliente envía un gameId, lo asociamos con esa conexión
+        if (data.type === 'subscribe' && data.gameId) {
+          console.log(`Cliente suscrito al juego ${data.gameId}`);
+          clients.set(ws, { gameId: parseInt(data.gameId) });
+        }
+      } catch (error) {
+        console.error('Error procesando mensaje WebSocket:', error);
+      }
+    });
+    
+    // Cuando el cliente se desconecta
+    ws.on('close', () => {
+      console.log('Cliente WebSocket desconectado');
+      clients.delete(ws);
+    });
+  });
+  
   return httpServer;
 }

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -6,6 +6,7 @@ import type { GameEvent } from "@shared/schema";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { useParams } from "wouter";
+import { useEffect, useRef } from "react";
 
 export function EventList() {
   const { id: gameId } = useParams();
@@ -13,6 +14,63 @@ export function EventList() {
     queryKey: ["/api/events"]
   });
   const { teamNames } = useTeamNames();
+  const queryClient = useQueryClient();
+  const wsRef = useRef<WebSocket | null>(null);
+
+  // Configurar conexión WebSocket
+  useEffect(() => {
+    if (!gameId) return;
+
+    // Crear conexión WebSocket
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    const socket = new WebSocket(wsUrl);
+    wsRef.current = socket;
+
+    socket.onopen = () => {
+      console.log("WebSocket conectado");
+      
+      // Suscribirse a actualizaciones del juego actual
+      socket.send(JSON.stringify({
+        type: 'subscribe',
+        gameId: parseInt(gameId)
+      }));
+    };
+
+    socket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        console.log("WebSocket mensaje recibido:", data);
+
+        // Si es un nuevo evento, actualizar la caché de eventos
+        if (data.type === 'new-event') {
+          queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+        }
+        
+        // Si se actualizó el juego, actualizar la caché del juego
+        if (data.type === 'game-update') {
+          queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}`] });
+        }
+      } catch (error) {
+        console.error("Error procesando mensaje de WebSocket:", error);
+      }
+    };
+
+    socket.onerror = (error) => {
+      console.error("Error de WebSocket:", error);
+    };
+
+    socket.onclose = () => {
+      console.log("WebSocket desconectado");
+    };
+
+    // Limpieza al desmontar el componente
+    return () => {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.close();
+      }
+    };
+  }, [gameId, queryClient]);
 
   // Filtrar eventos solo para este juego
   const gameEvents = events.filter(event => event.gameId === Number(gameId));

@@ -7,7 +7,7 @@ import { TeamStatsDialog } from "@/components/team-stats-dialog";
 import { EventList } from "@/components/event-list";
 import { Scoreboard } from "@/components/scoreboard";
 import { useTeamNames } from "@/contexts/TeamContext";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Flag, BarChart2, Timer, BookOpen } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -22,6 +22,7 @@ export default function GameView() {
   const { toast } = useToast();
   const [showChronicle, setShowChronicle] = useState(false);
   const [chronicle, setChronicle] = useState("");
+  const wsRef = useRef<WebSocket | null>(null);
 
   // Get current game
   const { data: currentGame, isLoading: isLoadingGame } = useQuery<Game>({
@@ -114,6 +115,70 @@ export default function GameView() {
       });
     },
   });
+
+  // Configurar conexión WebSocket
+  useEffect(() => {
+    if (!id) return;
+
+    // Crear conexión WebSocket
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    const socket = new WebSocket(wsUrl);
+    wsRef.current = socket;
+
+    socket.onopen = () => {
+      console.log("WebSocket conectado en GameView");
+      
+      // Suscribirse a actualizaciones del juego actual
+      socket.send(JSON.stringify({
+        type: 'subscribe',
+        gameId: parseInt(id)
+      }));
+    };
+
+    socket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        console.log("GameView WebSocket mensaje recibido:", data);
+
+        // Si se actualizó el juego, invalidar la caché
+        if (data.type === 'game-update') {
+          queryClient.invalidateQueries({ queryKey: [`/api/games/${id}`] });
+        }
+        
+        // Si se actualizaron las estadísticas de los jugadores, invalidar la caché
+        if (data.type === 'new-event' || data.type === 'game-update') {
+          queryClient.invalidateQueries({ queryKey: [`/api/games/${id}/players`] });
+        }
+        
+        // Si el juego terminó, mostrar toast y generar crónica
+        if (data.type === 'game-finished') {
+          queryClient.invalidateQueries({ queryKey: [`/api/games/${id}`] });
+          toast({
+            title: "El partido ha finalizado",
+            description: "Puedes generar la crónica del partido"
+          });
+        }
+      } catch (error) {
+        console.error("Error procesando mensaje de WebSocket:", error);
+      }
+    };
+
+    socket.onerror = (error) => {
+      console.error("Error de WebSocket en GameView:", error);
+    };
+
+    socket.onclose = () => {
+      console.log("WebSocket desconectado en GameView");
+    };
+
+    // Limpieza al desmontar el componente
+    return () => {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.close();
+      }
+    };
+  }, [id, queryClient, toast]);
 
   useEffect(() => {
     if (currentGame && teams.length > 0) {
