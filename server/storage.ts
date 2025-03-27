@@ -306,10 +306,13 @@ export class DatabaseStorage implements IStorage {
     const game = await this.getGame(gameId);
     if (!game) throw new Error(`Juego ${gameId} no encontrado`);
 
-    // Obtener todos los jugadores de ambos equipos sin filtrar por gameId
+    // Crear una copia del esquema de jugadores para cada jugador del equipo
+    // Para esto, necesitamos primero obtener los jugadores actuales de ambos equipos
     console.log(`Buscando jugadores para equipos ${game.homeTeamId} y ${game.awayTeamId}`);
     
-    const allTeamPlayers = await db
+    // Enfoque radical: Obtener todos los jugadores de ambos equipos
+    // independientemente de si están en otros partidos
+    const teamPlayers = await db
       .select()
       .from(players)
       .where(
@@ -319,39 +322,34 @@ export class DatabaseStorage implements IStorage {
         )
       );
     
-    console.log(`Encontrados ${allTeamPlayers.length} jugadores totales en los equipos`);
+    console.log(`Encontrados ${teamPlayers.length} jugadores totales en los equipos`);
 
-    // Obtener los juegos finalizados
-    const finishedGames = await db
-      .select()
-      .from(games)
-      .where(eq(games.status, 'finished'));
-    
-    const finishedGameIds = finishedGames.map(g => g.id);
-    console.log(`Se encontraron ${finishedGameIds.length} partidos finalizados que serán preservados`);
+    if (teamPlayers.length === 0) {
+      console.log(`No se encontraron jugadores para asignar al partido ${gameId}`);
+      return;
+    }
 
-    // Identificar jugadores que están en partidos finalizados
-    const playersInFinishedGames = allTeamPlayers.filter(p => 
-      p.gameId !== null && 
-      finishedGameIds.includes(p.gameId)
-    );
-    
-    console.log(`Encontrados ${playersInFinishedGames.length} jugadores en partidos finalizados`);
+    // Para cada jugador, crear una copia nueva con estadísticas reiniciadas para este partido
+    for (const player of teamPlayers) {
+      // Verificar si el jugador ya está en un partido en progreso
+      if (player.gameId !== null) {
+        // Verificar el estado del otro partido donde está el jugador
+        const [otherGame] = await db
+          .select()
+          .from(games)
+          .where(eq(games.id, player.gameId));
+        
+        // Si está en un partido en progreso, no lo podemos reasignar
+        if (otherGame && otherGame.status === 'in_progress') {
+          console.log(`Jugador ${player.name} (#${player.number}) del equipo ${player.team} ya está en un partido en progreso (ID: ${player.gameId}). No será reasignado.`);
+          continue;
+        }
+      }
 
-    // Identificar jugadores disponibles para asignar al nuevo partido
-    // (los que no están en partidos finalizados o están sin asignar)
-    const availablePlayers = allTeamPlayers.filter(p => 
-      p.gameId === null || 
-      !finishedGameIds.includes(p.gameId)
-    );
-    
-    console.log(`Hay ${availablePlayers.length} jugadores disponibles para asignar al nuevo partido`);
-
-    // Limpiar las estadísticas de los jugadores disponibles y asignarlos al nuevo partido
-    for (const player of availablePlayers) {
+      // Asignar el jugador a este partido con estadísticas reiniciadas
       await db
         .update(players)
-        .set({ 
+        .set({
           gameId,
           points: 0,
           twoPointShots: 0,
@@ -367,8 +365,7 @@ export class DatabaseStorage implements IStorage {
       console.log(`Jugador ${player.name} (#${player.number}) del equipo ${player.team} asignado al partido ${gameId}`);
     }
     
-    // Notificar que los jugadores han sido asignados al partido
-    console.log(`Inicialización de jugadores para el partido ${gameId} completada con ${availablePlayers.length} jugadores asignados.`);
+    console.log(`Inicialización de jugadores para el partido ${gameId} completada.`);
   }
 
   async updateGameScore(gameId: number, homeScore: number, awayScore: number): Promise<Game> {
@@ -447,7 +444,7 @@ export class DatabaseStorage implements IStorage {
       throw new Error(`Jugador ${id} no encontrado`);
     }
     
-    // Verificar si el jugador está en un juego activo
+    // Verificar si el jugador está en un juego activo o finalizado
     if (player.gameId) {
       // Obtener el juego para verificar su estado
       const [game] = await db
@@ -460,8 +457,7 @@ export class DatabaseStorage implements IStorage {
         throw new Error(`No se puede eliminar un jugador que está participando en un juego en progreso (ID: ${game.id})`);
       }
       
-      // Si el juego está finalizado, solo marcamos el jugador como "sin equipo"
-      // pero guardamos información sobre su equipo original como parte del evento
+      // Si el juego está finalizado, crear una copia independiente para preservar las estadísticas
       if (game && game.status === 'finished') {
         // Primero, guardamos un evento especial que registra el equipo original
         await db
