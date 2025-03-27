@@ -264,12 +264,11 @@ export default function GameView() {
   const homePlayers = players
     .filter(p => {
       // Si el jugador tiene team="" (fue eliminado del equipo) pero tiene gameId,
-      // verificar a qué equipo pertenecía usando su id para comparar con jugadores existentes
+      // verificar a qué equipo pertenecía usando originalTeam
       if (p.team === "" && p.gameId === currentGame.id) {
-        // Intentar determinar a qué equipo pertenecía por la lista de eventos u otras propiedades
-        // Por ahora, asignemos los jugadores eliminados al equipo local
-        // Ya que p.team === "" no podemos saber a qué equipo pertenecía
-        return currentGame.homeTeamId === homeTeam.id;
+        // Usar el campo originalTeam para determinar a qué equipo pertenecía
+        // Si originalTeam coincide con homeTeamId, entonces pertenecía al equipo local
+        return p.originalTeam === currentGame.homeTeamId.toString();
       }
       return parseInt(p.team) === currentGame.homeTeamId;
     })
@@ -278,12 +277,11 @@ export default function GameView() {
   const awayPlayers = players
     .filter(p => {
       // Si el jugador tiene team="" (fue eliminado del equipo) pero tiene gameId,
-      // verificar a qué equipo pertenecía usando su id para comparar con jugadores existentes
+      // verificar a qué equipo pertenecía usando originalTeam
       if (p.team === "" && p.gameId === currentGame.id) {
-        // Intentar determinar a qué equipo pertenecía por la lista de eventos u otras propiedades
-        // Por ahora, asignemos los jugadores eliminados al equipo visitante si no están en el local
-        // Ya que p.team === "" no podemos saber a qué equipo pertenecía
-        return currentGame.awayTeamId === awayTeam.id;
+        // Usar el campo originalTeam para determinar a qué equipo pertenecía
+        // Si originalTeam coincide con awayTeamId, entonces pertenecía al equipo visitante
+        return p.originalTeam === currentGame.awayTeamId.toString();
       }
       return parseInt(p.team) === currentGame.awayTeamId;
     })

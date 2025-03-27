@@ -35,14 +35,14 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
 
   // Filtrar y ordenar jugadores por equipo y número
   const homeTeamPlayers = players
-    .filter(p => p.team === 1) // Usando el número directamente
+    .filter(p => p.team === "1") // El equipo se almacena como string
     .sort((a, b) => a.number - b.number);
   const awayTeamPlayers = players
-    .filter(p => p.team === 2) // Usando el número directamente
+    .filter(p => p.team === "2") // El equipo se almacena como string
     .sort((a, b) => a.number - b.number);
 
   const addPlayer = useMutation({
-    mutationFn: async (player: { name: string; number: number; team: number }) => {
+    mutationFn: async (player: { name: string; number: number; team: string }) => {
       const res = await fetch("/api/players", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -111,10 +111,14 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
       });
       return;
     }
+    
+    // Definimos team como string explícitamente
+    const teamId: string = selectedTeam === "home" ? "1" : "2";
+    
     addPlayer.mutate({
       name: playerName,
       number: parseInt(playerNumber),
-      team: selectedTeam === "home" ? 1 : 2 // Usando números directamente
+      team: teamId
     });
   };
 

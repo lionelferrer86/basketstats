@@ -419,11 +419,15 @@ export class DatabaseStorage implements IStorage {
       
       // Si el juego está finalizado, sólo eliminar al jugador pero mantener su registro en el juego
       if (game && game.status === 'finished') {
-        // Actualizar el jugador para removerlo del equipo pero mantener sus datos en el juego finalizado
-        // Usamos una cadena vacía en lugar de null ya que el campo espera un string
+        // Guardar el equipo original como atributo adicional antes de eliminarlo
+        // Creamos un campo especial originalTeam para mantener el equipo al que pertenecía el jugador
         await db
           .update(players)
-          .set({ team: "", gameId: game.id })
+          .set({ 
+            team: "", 
+            gameId: game.id,
+            originalTeam: player.team
+          })
           .where(eq(players.id, id));
         
         console.log(`Jugador ${player.name} (#${player.number}) eliminado del equipo pero mantenido en el juego ${player.gameId}`);
