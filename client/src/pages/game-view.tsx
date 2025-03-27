@@ -1,6 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams } from "wouter";
-import type { Game, Player, Team } from "@shared/schema";
+import type { Game, Player, Team, GameEvent } from "@shared/schema";
 import { PlayerStats } from "@/components/player-stats";
 import { VoiceControl } from "@/components/voice-control";
 import { TeamStatsDialog } from "@/components/team-stats-dialog";
@@ -43,6 +43,12 @@ export default function GameView() {
   // Get game players
   const { data: players = [], isLoading: isLoadingPlayers } = useQuery<Player[]>({
     queryKey: [`/api/games/${id}/players`],
+    enabled: !!id,
+  });
+
+  // Get game events
+  const { data: gameEvents = [] } = useQuery<GameEvent[]>({
+    queryKey: [`/api/games/${id}/events`],
     enabled: !!id,
   });
 
@@ -163,13 +169,13 @@ export default function GameView() {
         if (data.type === 'game-update') {
           queryClient.invalidateQueries({ queryKey: [`/api/games/${id}`] });
           // También invalidar eventos para asegurar que los nuevos eventos aparezcan
-          queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+          queryClient.invalidateQueries({ queryKey: [`/api/games/${id}/events`] });
         }
         
         // Si se actualizaron las estadísticas de los jugadores, invalidar la caché
         if (data.type === 'new-event' || data.type === 'game-update') {
           queryClient.invalidateQueries({ queryKey: [`/api/games/${id}/players`] });
-          queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+          queryClient.invalidateQueries({ queryKey: [`/api/games/${id}/events`] });
         }
         
         // Si se actualizaron los jugadores, actualizar la caché
@@ -182,7 +188,7 @@ export default function GameView() {
         if (data.type === 'game-finished') {
           // Invalida inmediatamente las consultas para refrescar la interfaz
           queryClient.invalidateQueries({ queryKey: [`/api/games/${id}`] });
-          queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+          queryClient.invalidateQueries({ queryKey: [`/api/games/${id}/events`] });
           
           toast({
             title: "El partido ha finalizado",
@@ -260,6 +266,17 @@ export default function GameView() {
     ? `${currentGame.quarter}º Cuarto`
     : `Over Time ${currentGame.quarter - 4}`;
 
+  // Buscar eventos de eliminación de jugadores para determinar el equipo original
+  const deletionEvents = gameEvents.filter((e: GameEvent) => e.eventType === "player_deleted");
+  
+  // Crear un mapa para obtener rápidamente el equipo original de un jugador eliminado
+  const originalTeamMap = new Map<number, string>();
+  deletionEvents.forEach((event: GameEvent) => {
+    if (event.playerId) {
+      originalTeamMap.set(event.playerId, event.team || "");
+    }
+  });
+  
   // Filtrar jugadores por equipo
   const homePlayers = players
     .filter(p => {
@@ -270,11 +287,22 @@ export default function GameView() {
       
       // Para jugadores "eliminados" (team="") en juegos finalizados
       if (isGameFinished && p.team === "" && p.gameId === currentGame.id) {
-        // Asumimos que si aparece en el juego y tiene puntos o estadísticas 
-        // para el equipo local, entonces pertenecía a ese equipo
-        // Utilizamos una heurística simple: si sus puntos cuentan en el marcador local
-        // Esta es la mejor aproximación sin tener originalTeam
-        return true;
+        // Buscar su equipo original usando el mapa de eventos de eliminación
+        const originalTeam = originalTeamMap.get(p.id);
+        if (originalTeam) {
+          // Si el equipo original coincide con el equipo local, mostrarlo aquí
+          return originalTeam === currentGame.homeTeamId.toString();
+        }
+        
+        // Si no hay evento de eliminación, usar una heurística basada en estadísticas
+        // Pero solo si no está ya asignado a un equipo por el mapa
+        const playerEvents = gameEvents.filter((e: GameEvent) => e.playerId === p.id && e.eventType !== "player_deleted");
+        if (playerEvents.length > 0) {
+          const lastEvent = playerEvents.reduce((latest: GameEvent, event: GameEvent) => 
+            new Date(event.timestamp) > new Date(latest.timestamp) ? event : latest, playerEvents[0]
+          );
+          return lastEvent.team === currentGame.homeTeamId.toString();
+        }
       }
       
       return false;
@@ -290,12 +318,21 @@ export default function GameView() {
       
       // Para jugadores "eliminados" (team="") en juegos finalizados
       if (isGameFinished && p.team === "" && p.gameId === currentGame.id) {
-        // Verificamos primero si no fue identificado como parte del equipo local
-        const isInHomeTeam = homePlayers.some(hp => hp.id === p.id);
-        if (!isInHomeTeam) {
-          // Si no está en el equipo local y tiene gameId igual al juego actual,
-          // entonces asumimos que pertenecía al equipo visitante
-          return true;
+        // Buscar su equipo original usando el mapa de eventos de eliminación
+        const originalTeam = originalTeamMap.get(p.id);
+        if (originalTeam) {
+          // Si el equipo original coincide con el equipo visitante, mostrarlo aquí
+          return originalTeam === currentGame.awayTeamId.toString();
+        }
+        
+        // Si no hay evento de eliminación, usar una heurística basada en estadísticas
+        // Pero solo si no está ya asignado a un equipo por el mapa
+        const playerEvents = gameEvents.filter((e: GameEvent) => e.playerId === p.id && e.eventType !== "player_deleted");
+        if (playerEvents.length > 0) {
+          const lastEvent = playerEvents.reduce((latest: GameEvent, event: GameEvent) => 
+            new Date(event.timestamp) > new Date(latest.timestamp) ? event : latest, playerEvents[0]
+          );
+          return lastEvent.team === currentGame.awayTeamId.toString();
         }
       }
       

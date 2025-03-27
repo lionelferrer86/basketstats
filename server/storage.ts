@@ -418,9 +418,20 @@ export class DatabaseStorage implements IStorage {
       }
       
       // Si el juego está finalizado, solo marcamos el jugador como "sin equipo"
-      // para mantener sus estadísticas en el juego pero permitir su eliminación
+      // pero guardamos información sobre su equipo original como parte del evento
       if (game && game.status === 'finished') {
-        // Marcamos al jugador como eliminado pero mantenemos su asociación con el juego
+        // Primero, guardamos un evento especial que registra el equipo original
+        await db
+          .insert(gameEvents)
+          .values({
+            playerId: player.id,
+            team: player.team, // El equipo original
+            eventType: "player_deleted",
+            gameId: game.id,
+            points: 0
+          });
+          
+        // Luego marcamos al jugador como eliminado pero mantenemos su asociación con el juego
         await db
           .update(players)
           .set({ 
