@@ -306,31 +306,40 @@ export class DatabaseStorage implements IStorage {
     const game = await this.getGame(gameId);
     if (!game) throw new Error(`Juego ${gameId} no encontrado`);
 
-    // Crear una copia del esquema de jugadores para cada jugador del equipo
-    // Para esto, necesitamos primero obtener los jugadores actuales de ambos equipos
+    // Obtener los jugadores actuales de ambos equipos
     console.log(`Buscando jugadores para equipos ${game.homeTeamId} y ${game.awayTeamId}`);
     
-    // Enfoque radical: Obtener todos los jugadores de ambos equipos
-    // independientemente de si están en otros partidos
-    const teamPlayers = await db
+    // Obtener jugadores que no están en ningún partido (gameId = null)
+    // o que no están en un partido finalizado
+    const availablePlayers = await db
       .select()
       .from(players)
       .where(
-        or(
-          eq(players.team, game.homeTeamId.toString()),
-          eq(players.team, game.awayTeamId.toString())
+        and(
+          or(
+            eq(players.team, game.homeTeamId.toString()),
+            eq(players.team, game.awayTeamId.toString())
+          ),
+          or(
+            isNull(players.gameId),
+            not(
+              // Subconsulta para verificar si el gameId es de un juego finalizado
+              inArray(
+                players.gameId,
+                db
+                  .select({ id: games.id })
+                  .from(games)
+                  .where(eq(games.status, 'finished'))
+              )
+            )
+          )
         )
       );
     
-    console.log(`Encontrados ${teamPlayers.length} jugadores totales en los equipos`);
+    console.log(`Encontrados ${availablePlayers.length} jugadores disponibles para asignar al partido ${gameId}`);
 
-    if (teamPlayers.length === 0) {
-      console.log(`No se encontraron jugadores para asignar al partido ${gameId}`);
-      return;
-    }
-
-    // Para cada jugador, crear una copia nueva con estadísticas reiniciadas para este partido
-    for (const player of teamPlayers) {
+    // Para cada jugador disponible, verificar si está en un partido activo
+    for (const player of availablePlayers) {
       // Verificar si el jugador ya está en un partido en progreso
       if (player.gameId !== null) {
         // Verificar el estado del otro partido donde está el jugador
