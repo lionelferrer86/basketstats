@@ -371,12 +371,44 @@ export class DatabaseStorage implements IStorage {
     return game;
   }
 
+  async hasActiveGame(teamId: number): Promise<boolean> {
+    const activeGames = await db
+      .select()
+      .from(games)
+      .where(
+        and(
+          or(
+            eq(games.homeTeamId, teamId),
+            eq(games.awayTeamId, teamId)
+          ),
+          eq(games.status, 'in_progress')
+        )
+      );
+    
+    return activeGames.length > 0;
+  }
+
   async updateGameStatus(gameId: number, status: string): Promise<Game> {
     const game = await this.getGame(gameId);
     if (!game) throw new Error(`Juego ${gameId} no encontrado`);
 
-    // Si el juego está iniciando, asignar el gameId a los jugadores
+    // Si el juego está iniciando, primero verificar que los equipos no tengan partidos activos
     if (status === 'in_progress' && game.status === 'pending') {
+      // Verificar que el equipo local no tenga partidos activos
+      const homeTeamHasActiveGame = await this.hasActiveGame(game.homeTeamId);
+      if (homeTeamHasActiveGame) {
+        const homeTeam = await this.getTeam(game.homeTeamId);
+        throw new Error(`El equipo ${homeTeam?.name || 'local'} ya tiene un partido activo`);
+      }
+      
+      // Verificar que el equipo visitante no tenga partidos activos
+      const awayTeamHasActiveGame = await this.hasActiveGame(game.awayTeamId);
+      if (awayTeamHasActiveGame) {
+        const awayTeam = await this.getTeam(game.awayTeamId);
+        throw new Error(`El equipo ${awayTeam?.name || 'visitante'} ya tiene un partido activo`);
+      }
+      
+      // Si llegamos aquí, ninguno de los equipos tiene partidos activos, inicializar jugadores
       await this.initializeGamePlayers(gameId);
     }
 

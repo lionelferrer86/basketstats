@@ -391,18 +391,28 @@ export function registerRoutes(app: Express): Server {
       // Si el juego está pendiente, iniciarlo automáticamente
       if (game.status === "pending") {
         console.log(`Iniciando juego ${game.id} automáticamente`);
-        const updatedGame = await storage.updateGameStatus(game.id, "in_progress");
-        
-        // Obtener jugadores después de la inicialización
-        const gamePlayers = await storage.getGamePlayers(gameId);
-        console.log(`Juego ${gameId} iniciado con ${gamePlayers.length} jugadores`);
-        
-        // Notificar a los clientes sobre la actualización del juego y los jugadores
-        broadcastUpdate(gameId, 'game-update', updatedGame);
-        broadcastUpdate(gameId, 'players-update', gamePlayers);
-        
-        res.json(updatedGame);
-        return;
+        try {
+          const updatedGame = await storage.updateGameStatus(game.id, "in_progress");
+          
+          // Obtener jugadores después de la inicialización
+          const gamePlayers = await storage.getGamePlayers(gameId);
+          console.log(`Juego ${gameId} iniciado con ${gamePlayers.length} jugadores`);
+          
+          // Notificar a los clientes sobre la actualización del juego y los jugadores
+          broadcastUpdate(gameId, 'game-update', updatedGame);
+          broadcastUpdate(gameId, 'players-update', gamePlayers);
+          
+          res.json(updatedGame);
+          return;
+        } catch (error: any) {
+          console.error('Error iniciando juego automáticamente:', error);
+          // Devolver el juego sin iniciar y el mensaje de error
+          res.status(400).json({
+            message: error.message,
+            game: game
+          });
+          return;
+        }
       }
 
       res.json(game);
@@ -439,10 +449,20 @@ export function registerRoutes(app: Express): Server {
     }
 
     try {
-      const game = await storage.updateGameStatus(parseInt(req.params.id), status);
+      const gameId = parseInt(req.params.id);
+      const game = await storage.updateGameStatus(gameId, status);
+      
+      // Si el juego está iniciando, notificar a los clientes conectados
+      if (status === 'in_progress') {
+        const gamePlayers = await storage.getGamePlayers(gameId);
+        broadcastUpdate(gameId, 'game-update', game);
+        broadcastUpdate(gameId, 'players-update', gamePlayers);
+      }
+      
       res.json(game);
     } catch (error: any) {
-      res.status(500).json({
+      console.error('Error al actualizar estado del juego:', error);
+      res.status(400).json({
         message: error.message || "Error al actualizar el estado del juego"
       });
     }
@@ -468,7 +488,8 @@ export function registerRoutes(app: Express): Server {
       
       res.json(game);
     } catch (error: any) {
-      res.status(500).json({
+      console.error('Error al finalizar el juego:', error);
+      res.status(400).json({
         message: error.message || "Error al finalizar el juego"
       });
     }

@@ -28,11 +28,27 @@ export default function GameView() {
   // Estados para controlar los diálogos de confirmación
   const [showFinishQuarterConfirm, setShowFinishQuarterConfirm] = useState(false);
   const [showFinishGameConfirm, setShowFinishGameConfirm] = useState(false);
+  
+  // Estado para guardar errores del servidor al cargar el juego
+  const [gameLoadError, setGameLoadError] = useState<string | null>(null);
 
   // Get current game
-  const { data: currentGame, isLoading: isLoadingGame } = useQuery<Game>({
+  const { data: currentGame, isLoading: isLoadingGame, error } = useQuery<Game>({
     queryKey: [`/api/games/${id}`],
     enabled: !!id,
+    onSuccess: () => {
+      // Limpiar cualquier error anterior
+      setGameLoadError(null);
+    },
+    onError: (error: any) => {
+      console.error("Error al cargar el partido:", error);
+      toast({
+        title: "Error al cargar el partido",
+        description: error.message || "Hubo un error al cargar el partido",
+        variant: "destructive",
+      });
+      setGameLoadError(error.message || "Hubo un error al cargar el partido");
+    },
   });
 
   // Get teams
@@ -243,6 +259,21 @@ export default function GameView() {
 
   if (isLoadingGame || isLoadingTeams || isLoadingPlayers) {
     return <div className="p-8 text-center">Cargando...</div>;
+  }
+
+  // Mostrar error de carga del partido si existe
+  if (gameLoadError) {
+    return (
+      <div className="p-8 text-center">
+        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+          <p className="font-bold">Error al cargar el partido</p>
+          <p>{gameLoadError}</p>
+        </div>
+        <Button onClick={() => window.location.href = "/games"} className="mt-4">
+          Volver a la lista de partidos
+        </Button>
+      </div>
+    );
   }
 
   if (!currentGame) {
