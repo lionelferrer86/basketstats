@@ -306,56 +306,99 @@ export class DatabaseStorage implements IStorage {
     const game = await this.getGame(gameId);
     if (!game) throw new Error(`Juego ${gameId} no encontrado`);
 
-    // Obtener los jugadores actuales de ambos equipos
     console.log(`Buscando jugadores para equipos ${game.homeTeamId} y ${game.awayTeamId}`);
     
-    // Obtener jugadores que no están en ningún partido (gameId = null)
-    // o que no están en un partido finalizado
-    const availablePlayers = await db
+    // ENFOQUE RADICALMENTE DISTINTO:
+    // En lugar de modificar los jugadores existentes, obtendremos todos los jugadores
+    // de los equipos involucrados independientemente de su estado o juego asignado
+    
+    // 1. Obtener TODOS los jugadores de los equipos involucrados
+    const allTeamPlayers = await db
       .select()
       .from(players)
       .where(
-        and(
-          or(
-            eq(players.team, game.homeTeamId.toString()),
-            eq(players.team, game.awayTeamId.toString())
-          ),
-          or(
-            isNull(players.gameId),
-            not(
-              // Subconsulta para verificar si el gameId es de un juego finalizado
-              inArray(
-                players.gameId,
-                db
-                  .select({ id: games.id })
-                  .from(games)
-                  .where(eq(games.status, 'finished'))
-              )
-            )
-          )
+        or(
+          eq(players.team, game.homeTeamId.toString()),
+          eq(players.team, game.awayTeamId.toString())
         )
       );
     
-    console.log(`Encontrados ${availablePlayers.length} jugadores disponibles para asignar al partido ${gameId}`);
+    console.log(`Encontrados ${allTeamPlayers.length} jugadores totales en los equipos`);
 
-    // Para cada jugador disponible, verificar si está en un partido activo
-    for (const player of availablePlayers) {
-      // Verificar si el jugador ya está en un partido en progreso
+    // 2. Obtener los jugadores actualmente en juegos activos para evitar asignarlos
+    const activeGames = await db
+      .select()
+      .from(games)
+      .where(eq(games.status, 'in_progress'));
+    
+    const activeGameIds = activeGames.map(g => g.id);
+    
+    console.log(`Encontrados ${activeGameIds.length} partidos activos`);
+    
+    // 3. Identificar jugadores que están en partidos activos (no los podemos reasignar)
+    const playersInActiveGames = allTeamPlayers.filter(p => 
+      p.gameId !== null && 
+      activeGameIds.includes(p.gameId)
+    );
+    
+    console.log(`${playersInActiveGames.length} jugadores están en partidos activos y no pueden ser reasignados`);
+
+    // Generar una lista de los jugadores que ya están en este partido (por si es un reinicio)
+    const playerIdsInThisGame = new Set(allTeamPlayers
+      .filter(p => p.gameId === gameId)
+      .map(p => p.id));
+
+    // 4. Para cada jugador del equipo, debemos evaluar si lo asignamos al juego actual
+    for (const player of allTeamPlayers) {
+      // Si el jugador ya está en este partido, no hacer nada
+      if (playerIdsInThisGame.has(player.id)) {
+        console.log(`Jugador ${player.name} (#${player.number}) ya está asignado a este partido ${gameId}`);
+        continue;
+      }
+      
+      // Si el jugador está en un partido activo, no lo podemos reasignar
+      if (player.gameId !== null && activeGameIds.includes(player.gameId)) {
+        console.log(`Jugador ${player.name} (#${player.number}) del equipo ${player.team} está en un partido activo (ID: ${player.gameId}). No será reasignado.`);
+        continue;
+      }
+
+      // Si el jugador está en un partido finalizado, no alteramos su registro original
+      // pero creamos uno nuevo (clonado) para este partido
       if (player.gameId !== null) {
-        // Verificar el estado del otro partido donde está el jugador
-        const [otherGame] = await db
+        // Comprobar si el juego es finalizado
+        const [existingGame] = await db
           .select()
           .from(games)
           .where(eq(games.id, player.gameId));
         
-        // Si está en un partido en progreso, no lo podemos reasignar
-        if (otherGame && otherGame.status === 'in_progress') {
-          console.log(`Jugador ${player.name} (#${player.number}) del equipo ${player.team} ya está en un partido en progreso (ID: ${player.gameId}). No será reasignado.`);
-          continue;
+        if (existingGame && existingGame.status === 'finished') {
+          console.log(`Jugador ${player.name} (#${player.number}) del equipo ${player.team} está en un partido finalizado (ID: ${player.gameId}). Se creará una copia para el nuevo partido.`);
+          
+          // Crear una copia nueva del jugador para este partido
+          const [newPlayer] = await db
+            .insert(players)
+            .values({
+              name: player.name,
+              number: player.number,
+              team: player.team,
+              gameId,
+              points: 0,
+              twoPointShots: 0,
+              threePointShots: 0,
+              onePointShots: 0,
+              rebounds: 0,
+              assists: 0,
+              blocks: 0,
+              fouls: 0
+            })
+            .returning();
+            
+          console.log(`Creado nuevo registro para ${player.name} (#${player.number}) del equipo ${player.team} con ID ${newPlayer.id} para el partido ${gameId}`);
+          continue; // Saltamos al siguiente jugador ya que este ya ha sido procesado
         }
       }
 
-      // Asignar el jugador a este partido con estadísticas reiniciadas
+      // Si no está en un partido finalizado, asignamos el jugador original a este partido
       await db
         .update(players)
         .set({
