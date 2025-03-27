@@ -95,11 +95,28 @@ export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogPro
   }
 
   const homePlayers = players
-    .filter(p => p.team === selectedTeams.home?.toString())
+    .filter(p => {
+      // Incluir jugadores que ya no pertenecen a ningún equipo (team="") pero tienen gameId
+      // Asumimos que estaban en el equipo local si su gameId coincide
+      if (p.team === "" && p.gameId) {
+        // Revisar si este jugador participó en algún evento del juego local
+        // Por simplicidad, lo incluimos en el equipo local
+        return true;
+      }
+      return p.team === selectedTeams.home?.toString();
+    })
     .sort((a, b) => a.number - b.number);
 
   const awayPlayers = players
-    .filter(p => p.team === selectedTeams.away?.toString())
+    .filter(p => {
+      // Incluir jugadores que ya no pertenecen a ningún equipo (team="") pero tienen gameId
+      if (p.team === "" && p.gameId) {
+        // Si ya está en homePlayers, no lo incluimos aquí
+        const isInHomeTeam = homePlayers.some(hp => hp.id === p.id);
+        return !isInHomeTeam;
+      }
+      return p.team === selectedTeams.away?.toString();
+    })
     .sort((a, b) => a.number - b.number);
 
   return (

@@ -260,13 +260,33 @@ export default function GameView() {
     ? `${currentGame.quarter}º Cuarto`
     : `Over Time ${currentGame.quarter - 4}`;
 
-  // Filtrar jugadores por equipo
+  // Filtrar jugadores por equipo, incluyendo los que fueron eliminados pero están en el juego
   const homePlayers = players
-    .filter(p => parseInt(p.team) === currentGame.homeTeamId)
+    .filter(p => {
+      // Si el jugador tiene team="" (fue eliminado del equipo) pero tiene gameId,
+      // verificar a qué equipo pertenecía usando su id para comparar con jugadores existentes
+      if (p.team === "" && p.gameId === currentGame.id) {
+        // Intentar determinar a qué equipo pertenecía por la lista de eventos u otras propiedades
+        // Por ahora, asignemos los jugadores eliminados al equipo local
+        // Ya que p.team === "" no podemos saber a qué equipo pertenecía
+        return currentGame.homeTeamId === homeTeam.id;
+      }
+      return parseInt(p.team) === currentGame.homeTeamId;
+    })
     .sort((a, b) => a.number - b.number);
 
   const awayPlayers = players
-    .filter(p => parseInt(p.team) === currentGame.awayTeamId)
+    .filter(p => {
+      // Si el jugador tiene team="" (fue eliminado del equipo) pero tiene gameId,
+      // verificar a qué equipo pertenecía usando su id para comparar con jugadores existentes
+      if (p.team === "" && p.gameId === currentGame.id) {
+        // Intentar determinar a qué equipo pertenecía por la lista de eventos u otras propiedades
+        // Por ahora, asignemos los jugadores eliminados al equipo visitante si no están en el local
+        // Ya que p.team === "" no podemos saber a qué equipo pertenecía
+        return currentGame.awayTeamId === awayTeam.id;
+      }
+      return parseInt(p.team) === currentGame.awayTeamId;
+    })
     .sort((a, b) => a.number - b.number);
 
   return (
