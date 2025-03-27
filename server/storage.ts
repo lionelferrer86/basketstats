@@ -631,7 +631,7 @@ export class DatabaseStorage implements IStorage {
 
   async getGamePlayers(gameId: number): Promise<Player[]> {
     // Primero, obtenemos todos los jugadores directamente asociados al juego
-    const result = await db
+    const allGamePlayers = await db
       .select()
       .from(players)
       .where(eq(players.gameId, gameId));
@@ -640,12 +640,28 @@ export class DatabaseStorage implements IStorage {
     const game = await this.getGame(gameId);
     if (!game) {
       console.log(`Juego ${gameId} no encontrado al obtener jugadores`);
-      return result;
+      return allGamePlayers;
     }
     
     console.log(`Obteniendo jugadores para el juego ${gameId}`);
-    console.log(`Recuperados ${result.length} jugadores para el juego ${gameId}`);
-    console.log(`Detalles de jugadores: ${JSON.stringify(result)}`);
+    console.log(`Recuperados ${allGamePlayers.length} jugadores para el juego ${gameId}`);
+    
+    // Filtrar jugadores duplicados dentro del mismo partido
+    // Un jugador se considera duplicado si tiene el mismo nombre+número+equipo
+    const uniquePlayers: Record<string, Player> = {};
+    
+    // Organizar por ID (los IDs más altos tendrán prioridad)
+    const sortedPlayers = [...allGamePlayers].sort((a, b) => b.id - a.id);
+    
+    for (const player of sortedPlayers) {
+      const key = `${player.name}-${player.number}-${player.team}`;
+      uniquePlayers[key] = player;
+    }
+    
+    const result = Object.values(uniquePlayers);
+    
+    console.log(`Después de filtrar duplicados, quedan ${result.length} jugadores únicos`);
+    console.log(`Detalles de jugadores filtrados: ${JSON.stringify(result)}`);
     
     return result;
   }
