@@ -130,14 +130,16 @@ async function generateGameChronicle(game: any, events: any[], teamNames: { home
         {
           role: "system",
           content: `Eres un periodista deportivo especializado en baloncesto. 
-Tu tarea es escribir una crónica deportiva emotiva y profesional sobre un partido de baloncesto.
+Tu tarea es escribir una crónica deportiva profesional sobre un partido de baloncesto.
 Usa un estilo periodístico, enfocándote en los momentos más destacados y la narrativa del juego.
 La crónica debe tener 2-3 párrafos y no exceder los 1000 caracteres.
 
 REGLAS IMPORTANTES:
-1. Menciona al menos 2-3 eventos específicos del juego (puntos clave, jugadas destacadas)
-2. Menciona acciones destacadas de otros jugadores además de los máximos anotadores
-3. Al final, en un ÚNICO renglón separado, menciona a los máximos anotadores de cada equipo en este formato exacto:
+1. NO MENCIONES a aficionados, espectadores, público, grada, o cualquier referencia a personas viendo el partido.
+2. Enfócate EXCLUSIVAMENTE en las acciones de juego, los jugadores y el desarrollo del partido.
+3. Menciona al menos 2-3 eventos específicos del juego (puntos clave, jugadas destacadas)
+4. Menciona acciones destacadas de otros jugadores además de los máximos anotadores
+5. Al final, en un ÚNICO renglón separado, menciona a los máximos anotadores de cada equipo en este formato exacto:
    "Máximos anotadores: [Nombre Jugador Local] ([Equipo Local]) con [X] puntos y [Nombre Jugador Visitante] ([Equipo Visitante]) con [Y] puntos."`
         },
         {
@@ -152,7 +154,8 @@ Máximos anotadores:
 ${homeTopScorer?.name} (${teamNames.home}): ${homeTopScorer?.points} puntos
 ${awayTopScorer?.name} (${teamNames.away}): ${awayTopScorer?.points} puntos
 
-Escribe la crónica en español, usando un estilo periodístico profesional. No excedas los 1000 caracteres.`
+Escribe la crónica en español, usando un estilo periodístico profesional. No excedas los 1000 caracteres.
+IMPORTANTE: NO MENCIONES a aficionados, espectadores, público o gradas. Enfócate EXCLUSIVAMENTE en los jugadores y las acciones de juego.`
         }
       ]
     });
