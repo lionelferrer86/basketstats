@@ -24,6 +24,7 @@ export interface IStorage {
     fouls?: number
   ): Promise<Player>;
   getEvents(): Promise<GameEvent[]>;
+  getGameEvents(gameId: number): Promise<GameEvent[]>;
   addEvent(event: InsertEvent): Promise<GameEvent>;
   getTeams(): Promise<Team[]>;
   addTeam(team: InsertTeam): Promise<Team>;
@@ -130,6 +131,12 @@ export class DatabaseStorage implements IStorage {
 
   async getEvents(): Promise<GameEvent[]> {
     return await db.select().from(gameEvents);
+  }
+  
+  async getGameEvents(gameId: number): Promise<GameEvent[]> {
+    return await db.select()
+      .from(gameEvents)
+      .where(eq(gameEvents.gameId, gameId));
   }
 
   async addEvent(event: InsertEvent): Promise<GameEvent> {

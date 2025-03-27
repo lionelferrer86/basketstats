@@ -216,6 +216,18 @@ export function registerRoutes(app: Express): Server {
     const events = await storage.getEvents();
     res.json(events);
   });
+  
+  app.get("/api/games/:id/events", async (req, res) => {
+    try {
+      const gameId = parseInt(req.params.id);
+      const events = await storage.getGameEvents(gameId);
+      res.json(events);
+    } catch (error: any) {
+      res.status(500).json({
+        message: error.message || "Error al obtener los eventos del juego"
+      });
+    }
+  });
 
   app.post("/api/events", async (req, res) => {
     const result = insertEventSchema.safeParse(req.body);

@@ -11,7 +11,8 @@ import { useEffect, useRef } from "react";
 export function EventList() {
   const { id: gameId } = useParams();
   const { data: events = [] } = useQuery<GameEvent[]>({
-    queryKey: ["/api/events"]
+    queryKey: [`/api/games/${gameId}/events`],
+    enabled: !!gameId
   });
   const { teamNames } = useTeamNames();
   const queryClient = useQueryClient();
@@ -44,7 +45,7 @@ export function EventList() {
 
         // Si es un nuevo evento, actualizar la caché de eventos
         if (data.type === 'new-event') {
-          queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+          queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}/events`] });
         }
         
         // Si se actualizó el juego, actualizar la caché del juego
@@ -72,9 +73,6 @@ export function EventList() {
     };
   }, [gameId, queryClient]);
 
-  // Filtrar eventos solo para este juego
-  const gameEvents = events.filter(event => event.gameId === Number(gameId));
-
   const formatEventMessage = (message: string) => {
     return message
       .replace(/^Local:/, `${teamNames.home}:`)
@@ -100,7 +98,7 @@ export function EventList() {
     return 'bg-gray-50';
   };
 
-  const sortedEvents = [...gameEvents].sort((a, b) => 
+  const sortedEvents = [...events].sort((a, b) => 
     new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
   );
 
