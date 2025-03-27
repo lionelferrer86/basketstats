@@ -66,6 +66,11 @@ export default function Login() {
           </CardTitle>
           <CardDescription className="text-center">
             Ingresa la contraseña para acceder al sistema
+            {import.meta.env.DEV && (
+              <div className="mt-2 text-yellow-600 dark:text-yellow-400 text-sm">
+                En entorno de desarrollo, puedes usar: basquetlbm2024
+              </div>
+            )}
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>

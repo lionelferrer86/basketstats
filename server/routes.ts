@@ -169,10 +169,13 @@ IMPORTANTE: NO MENCIONES a aficionados, espectadores, público o gradas. Enfóca
   }
 }
 
+// Contraseña por defecto para la aplicación (solo se usa si no existe APP_PASSWORD)
+const DEFAULT_PASSWORD = 'basquetlbm2024';
+
 // Secret para firmar los tokens JWT
 // Usamos la variable de entorno APP_PASSWORD como base para el JWT_SECRET
-// o un valor fijo si no está disponible
-const JWT_SECRET = process.env.APP_PASSWORD || 'basketstats_default_secret';
+// o la contraseña por defecto si no está disponible
+const JWT_SECRET = process.env.APP_PASSWORD || DEFAULT_PASSWORD;
 
 export function registerRoutes(app: Express): Server {
   // Ruta de autenticación
@@ -183,14 +186,8 @@ export function registerRoutes(app: Express): Server {
       return res.status(400).json({ message: "La contraseña es requerida" });
     }
     
-    const appPassword = process.env.APP_PASSWORD;
-    
-    if (!appPassword) {
-      console.error("No se ha configurado la contraseña de la aplicación (APP_PASSWORD)");
-      return res.status(500).json({ 
-        message: "Error de configuración: No se ha establecido la variable de entorno APP_PASSWORD. Contacta al administrador del sistema."
-      });
-    }
+    // Usar la contraseña de la variable de entorno o la contraseña por defecto
+    const appPassword = process.env.APP_PASSWORD || DEFAULT_PASSWORD;
     
     if (password !== appPassword) {
       console.log("Intento de acceso fallido con contraseña incorrecta");
