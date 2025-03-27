@@ -170,7 +170,9 @@ IMPORTANTE: NO MENCIONES a aficionados, espectadores, público o gradas. Enfóca
 }
 
 // Secret para firmar los tokens JWT
-const JWT_SECRET = crypto.randomBytes(32).toString('hex');
+// Usamos la variable de entorno APP_PASSWORD como base para el JWT_SECRET
+// o un valor fijo si no está disponible
+const JWT_SECRET = process.env.APP_PASSWORD || 'basketstats_default_secret';
 
 export function registerRoutes(app: Express): Server {
   // Ruta de autenticación
@@ -185,7 +187,9 @@ export function registerRoutes(app: Express): Server {
     
     if (!appPassword) {
       console.error("No se ha configurado la contraseña de la aplicación (APP_PASSWORD)");
-      return res.status(500).json({ message: "Error de configuración del servidor" });
+      return res.status(500).json({ 
+        message: "Error de configuración: No se ha establecido la variable de entorno APP_PASSWORD. Contacta al administrador del sistema."
+      });
     }
     
     if (password !== appPassword) {
