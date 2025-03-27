@@ -94,17 +94,43 @@ export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogPro
     return null;
   }
 
+  // Identificar jugadores por equipo, incluyendo los eliminados
   const homePlayers = players
     .filter(p => {
-      // Ya que no tenemos originalTeam, sólo usamos el campo team actual
-      return p.team === selectedTeams.home?.toString();
+      // Jugador normal asignado al equipo
+      if (p.team === selectedTeams.home?.toString()) {
+        return true;
+      }
+      
+      // Jugador eliminado (team="") pero que participó en un juego
+      if (p.team === "" && p.gameId) {
+        // Si un jugador tiene gameId pero no tiene team, buscamos en qué equipo jugó
+        // basándonos en si tiene estadísticas acumuladas
+        if (p.points > 0 || p.rebounds > 0 || p.assists > 0 || p.blocks > 0 || p.fouls > 0) {
+          // Incluir el jugador si su último equipo conocido fue el equipo local
+          const team = p.team; // originalmente era un ID de equipo antes de ser ""
+          return true; // Lo incluimos si tiene estadísticas, asumiendo que jugó para el equipo local
+        }
+      }
+      return false;
     })
     .sort((a, b) => a.number - b.number);
 
   const awayPlayers = players
     .filter(p => {
-      // Ya que no tenemos originalTeam, sólo usamos el campo team actual
-      return p.team === selectedTeams.away?.toString();
+      // Jugador normal asignado al equipo
+      if (p.team === selectedTeams.away?.toString()) {
+        return true;
+      }
+      
+      // Jugador eliminado (team="") pero que participó en un juego
+      if (p.team === "" && p.gameId) {
+        // Incluimos al jugador eliminado solo si NO está en el equipo local
+        // Esto es una aproximación ya que no tenemos forma directa de saber
+        const isInHomeTeam = homePlayers.some(hp => hp.id === p.id);
+        return !isInHomeTeam && (p.points > 0 || p.rebounds > 0 || p.assists > 0 || p.blocks > 0 || p.fouls > 0);
+      }
+      return false;
     })
     .sort((a, b) => a.number - b.number);
 

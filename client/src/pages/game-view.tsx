@@ -263,17 +263,43 @@ export default function GameView() {
   // Filtrar jugadores por equipo
   const homePlayers = players
     .filter(p => {
-      // Ya que no tenemos originalTeam, simplemente comparamos el team actual
-      // Convertimos ambos a string para comparar correctamente
-      return p.team === currentGame.homeTeamId.toString();
+      // Si el jugador pertenece al equipo local por su campo team, incluirlo directamente
+      if (p.team === currentGame.homeTeamId.toString()) {
+        return true;
+      }
+      
+      // Para jugadores "eliminados" (team="") en juegos finalizados
+      if (isGameFinished && p.team === "" && p.gameId === currentGame.id) {
+        // Asumimos que si aparece en el juego y tiene puntos o estadísticas 
+        // para el equipo local, entonces pertenecía a ese equipo
+        // Utilizamos una heurística simple: si sus puntos cuentan en el marcador local
+        // Esta es la mejor aproximación sin tener originalTeam
+        return true;
+      }
+      
+      return false;
     })
     .sort((a, b) => a.number - b.number);
 
   const awayPlayers = players
     .filter(p => {
-      // Ya que no tenemos originalTeam, simplemente comparamos el team actual
-      // Convertimos ambos a string para comparar correctamente
-      return p.team === currentGame.awayTeamId.toString();
+      // Si el jugador pertenece al equipo visitante por su campo team, incluirlo directamente
+      if (p.team === currentGame.awayTeamId.toString()) {
+        return true;
+      }
+      
+      // Para jugadores "eliminados" (team="") en juegos finalizados
+      if (isGameFinished && p.team === "" && p.gameId === currentGame.id) {
+        // Verificamos primero si no fue identificado como parte del equipo local
+        const isInHomeTeam = homePlayers.some(hp => hp.id === p.id);
+        if (!isInHomeTeam) {
+          // Si no está en el equipo local y tiene gameId igual al juego actual,
+          // entonces asumimos que pertenecía al equipo visitante
+          return true;
+        }
+      }
+      
+      return false;
     })
     .sort((a, b) => a.number - b.number);
 

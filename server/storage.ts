@@ -417,10 +417,20 @@ export class DatabaseStorage implements IStorage {
         throw new Error(`No se puede eliminar un jugador que está participando en un juego en progreso (ID: ${game.id})`);
       }
       
-      // Si el juego está finalizado, no permitir la eliminación para mantener la integridad
-      // de las estadísticas del juego y los eventos
+      // Si el juego está finalizado, solo marcamos el jugador como "sin equipo"
+      // para mantener sus estadísticas en el juego pero permitir su eliminación
       if (game && game.status === 'finished') {
-        throw new Error(`No se puede eliminar un jugador que participó en un juego finalizado (ID: ${game.id})`);
+        // Marcamos al jugador como eliminado pero mantenemos su asociación con el juego
+        await db
+          .update(players)
+          .set({ 
+            team: "", // Vaciar el equipo para indicar que ya no pertenece a ninguno
+            gameId: game.id // Mantener la relación con el juego
+          })
+          .where(eq(players.id, id));
+        
+        console.log(`Jugador ${player.name} (#${player.number}) eliminado del equipo pero mantenido en el juego ${player.gameId}`);
+        return;
       }
     }
     
