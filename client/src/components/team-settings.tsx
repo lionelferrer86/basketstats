@@ -119,7 +119,7 @@ export function TeamSettings({ onClose }: TeamSettingsProps) {
   };
 
   const handleDeletePlayer = (player: Player) => {
-    if (confirm(`¿Estás seguro de que deseas eliminar a ${player.name}?`)) {
+    if (confirm(`¿Estás seguro de que deseas eliminar a ${player.name}?\n\nNOTA IMPORTANTE:\n- Si el jugador está en un partido en progreso, no podrá ser eliminado\n- Si el jugador está en un partido finalizado, será eliminado del equipo pero se mantendrán sus estadísticas en el partido`)) {
       deletePlayer.mutate(player.id);
     }
   };

@@ -394,14 +394,50 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deletePlayer(id: number): Promise<void> {
+    // Primero verificar si el jugador existe
     const [player] = await db
-      .delete(players)
-      .where(eq(players.id, id))
-      .returning();
-
+      .select()
+      .from(players)
+      .where(eq(players.id, id));
+      
     if (!player) {
       throw new Error(`Jugador ${id} no encontrado`);
     }
+    
+    // Verificar si el jugador está en un juego activo
+    if (player.gameId) {
+      // Obtener el juego para verificar su estado
+      const [game] = await db
+        .select()
+        .from(games)
+        .where(eq(games.id, player.gameId));
+        
+      // Si el juego está en progreso, no permitir la eliminación
+      if (game && game.status === 'in_progress') {
+        throw new Error(`No se puede eliminar un jugador que está participando en un juego en progreso (ID: ${game.id})`);
+      }
+      
+      // Si el juego está finalizado, sólo eliminar al jugador pero mantener su registro en el juego
+      if (game && game.status === 'finished') {
+        // Actualizar el jugador para removerlo del equipo pero mantener sus datos en el juego finalizado
+        // Usamos una cadena vacía en lugar de null ya que el campo espera un string
+        await db
+          .update(players)
+          .set({ team: "", gameId: game.id })
+          .where(eq(players.id, id));
+        
+        console.log(`Jugador ${player.name} (#${player.number}) eliminado del equipo pero mantenido en el juego ${player.gameId}`);
+        return;
+      }
+    }
+    
+    // Si no está en ningún juego o está en un juego pendiente, eliminar completamente
+    const [deletedPlayer] = await db
+      .delete(players)
+      .where(eq(players.id, id))
+      .returning();
+      
+    console.log(`Jugador ${deletedPlayer.name} (#${deletedPlayer.number}) eliminado completamente`);
   }
 
   async deleteTeam(id: number): Promise<void> {
@@ -465,7 +501,7 @@ export class DatabaseStorage implements IStorage {
     // Limpiar el gameId de los jugadores asociados
     await db
       .update(players)
-      .set({ gameId: null })
+      .set({ gameId: null as any })
       .where(eq(players.gameId, id));
 
     // Eliminar los eventos del juego
