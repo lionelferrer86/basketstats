@@ -13,6 +13,7 @@ import { Flag, BarChart2, Timer, BookOpen } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import { GameChronicleDialog } from "@/components/game-chronicle-dialog";
+import { ConfirmationDialog } from "@/components/confirmation-dialog";
 
 
 export default function GameView() {
@@ -23,6 +24,10 @@ export default function GameView() {
   const [showChronicle, setShowChronicle] = useState(false);
   const [chronicle, setChronicle] = useState("");
   const wsRef = useRef<WebSocket | null>(null);
+  
+  // Estados para controlar los diálogos de confirmación
+  const [showFinishQuarterConfirm, setShowFinishQuarterConfirm] = useState(false);
+  const [showFinishGameConfirm, setShowFinishGameConfirm] = useState(false);
 
   // Get current game
   const { data: currentGame, isLoading: isLoadingGame } = useQuery<Game>({
@@ -279,14 +284,14 @@ export default function GameView() {
               {!isGameFinished ? (
                 <>
                   <Button 
-                    onClick={() => nextQuarter.mutate()}
+                    onClick={() => setShowFinishQuarterConfirm(true)}
                     className="ml-4 bg-[#17408B] hover:bg-opacity-90"
                   >
                     <Timer className="h-4 w-4 mr-2" />
                     Finalizar {quarterDescription}
                   </Button>
                   <Button
-                    onClick={() => finishGame.mutate()}
+                    onClick={() => setShowFinishGameConfirm(true)}
                     className="ml-4 bg-[#C9082A] hover:bg-opacity-90"
                   >
                     <Flag className="h-4 w-4 mr-2" />
@@ -348,6 +353,28 @@ export default function GameView() {
             isOpen={showChronicle}
             onClose={() => setShowChronicle(false)}
             chronicle={chronicle}
+          />
+          
+          {/* Diálogo de confirmación para finalizar cuarto */}
+          <ConfirmationDialog
+            isOpen={showFinishQuarterConfirm}
+            onClose={() => setShowFinishQuarterConfirm(false)}
+            onConfirm={() => nextQuarter.mutate()}
+            title={`Finalizar ${quarterDescription}`}
+            description={`¿Estás seguro de que deseas finalizar el ${quarterDescription}? Esta acción no se puede deshacer.`}
+            confirmText="Finalizar Cuarto"
+            variant="default"
+          />
+          
+          {/* Diálogo de confirmación para finalizar partido */}
+          <ConfirmationDialog
+            isOpen={showFinishGameConfirm}
+            onClose={() => setShowFinishGameConfirm(false)}
+            onConfirm={() => finishGame.mutate()}
+            title="Finalizar Partido"
+            description="¿Estás seguro de que deseas finalizar el partido? Esta acción no se puede deshacer y se generará la crónica del partido automáticamente."
+            confirmText="Finalizar Partido"
+            variant="destructive"
           />
         </div>
       </div>
