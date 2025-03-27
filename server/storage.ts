@@ -53,7 +53,7 @@ export class DatabaseStorage implements IStorage {
         .from(players)
         .where(and(
           eq(players.number, id),
-          eq(players.team, team)
+          eq(players.team, team.toString())
         ));
       return player;
     }
@@ -136,7 +136,10 @@ export class DatabaseStorage implements IStorage {
     const game = await this.getGame(event.gameId);
     if (!game) throw new Error("Juego no encontrado");
 
-    if (game.status === "finished") {
+    // Permitir eventos especiales como "Fin del partido" incluso cuando el juego está finalizado
+    const isSystemEvent = event.eventType === "Fin del partido" && !event.playerId;
+    
+    if (game.status === "finished" && !isSystemEvent) {
       throw new Error("No se pueden registrar eventos en un juego finalizado");
     }
 
@@ -397,7 +400,7 @@ export class DatabaseStorage implements IStorage {
     const teamPlayers = await db
       .select()
       .from(players)
-      .where(eq(players.team, id));
+      .where(eq(players.team, id.toString()));
 
     if (teamPlayers.length > 0) {
       throw new Error("No se puede eliminar un equipo que tiene jugadores asignados");

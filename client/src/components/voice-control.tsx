@@ -21,12 +21,17 @@ export function VoiceControl() {
     queryKey: ["/api/games"],
   });
 
-  const activeGame = games.find(
+  // Obtener el juego activo, independientemente de su estado, para mostrar los controles o mensaje de error
+  const currentGame = games.find(
     g =>
       g.homeTeamId === selectedTeams.home &&
-      g.awayTeamId === selectedTeams.away &&
-      g.status !== "finished"
+      g.awayTeamId === selectedTeams.away
   );
+  
+  const isGameFinished = currentGame?.status === "finished";
+  
+  // Solo para acciones, usar el juego si está activo
+  const activeGame = isGameFinished ? null : currentGame;
 
   const { data: players = [] } = useQuery<Player[]>({
     queryKey: [`/api/games/${activeGame?.id}/players`],
@@ -306,8 +311,12 @@ export function VoiceControl() {
       </div>
 
       <div className="p-3 text-sm text-gray-500">
-        {!activeGame ? (
-          "Selecciona un juego activo para usar el control de voz"
+        {!currentGame ? (
+          "Selecciona un juego para usar el control de voz"
+        ) : isGameFinished ? (
+          "El partido ha finalizado, no se pueden registrar más eventos"
+        ) : !activeGame ? (
+          "El juego no está activo"
         ) : isRecording ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between">

@@ -52,8 +52,21 @@ export default function GameView() {
       }
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      // Invalidar las consultas inmediatamente para actualizar la interfaz
+      queryClient.invalidateQueries({ queryKey: [`/api/games/${id}`] });
       queryClient.invalidateQueries({ queryKey: ["/api/games"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+      
+      // Actualizar manualmente el estado del juego para mostrar/ocultar botones inmediatamente
+      if (currentGame) {
+        queryClient.setQueryData([`/api/games/${id}`], {
+          ...currentGame,
+          status: "finished",
+          endTime: new Date()
+        });
+      }
+      
       toast({ title: "Partido finalizado correctamente" });
     },
     onError: (error: Error) => {
@@ -144,11 +157,14 @@ export default function GameView() {
         // Si se actualizó el juego, invalidar la caché
         if (data.type === 'game-update') {
           queryClient.invalidateQueries({ queryKey: [`/api/games/${id}`] });
+          // También invalidar eventos para asegurar que los nuevos eventos aparezcan
+          queryClient.invalidateQueries({ queryKey: ["/api/events"] });
         }
         
         // Si se actualizaron las estadísticas de los jugadores, invalidar la caché
         if (data.type === 'new-event' || data.type === 'game-update') {
           queryClient.invalidateQueries({ queryKey: [`/api/games/${id}/players`] });
+          queryClient.invalidateQueries({ queryKey: ["/api/events"] });
         }
         
         // Si se actualizaron los jugadores, actualizar la caché
@@ -157,13 +173,22 @@ export default function GameView() {
           queryClient.setQueryData([`/api/games/${id}/players`], data.data);
         }
         
-        // Si el juego terminó, mostrar toast y generar crónica
+        // Si el juego terminó, mostrar toast y generar crónica automáticamente
         if (data.type === 'game-finished') {
+          // Invalida inmediatamente las consultas para refrescar la interfaz
           queryClient.invalidateQueries({ queryKey: [`/api/games/${id}`] });
+          queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+          
           toast({
             title: "El partido ha finalizado",
-            description: "Puedes generar la crónica del partido"
+            description: "Se generará la crónica del partido automáticamente"
           });
+          
+          // Retrasar un poco para asegurar que la UI se actualice primero
+          setTimeout(() => {
+            // Generar crónica automáticamente
+            getChronicle.mutate();
+          }, 1000);
         }
       } catch (error) {
         console.error("Error procesando mensaje de WebSocket:", error);
