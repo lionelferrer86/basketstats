@@ -151,6 +151,12 @@ export default function GameView() {
           queryClient.invalidateQueries({ queryKey: [`/api/games/${id}/players`] });
         }
         
+        // Si se actualizaron los jugadores, actualizar la caché
+        if (data.type === 'players-update') {
+          console.log('Recibida actualización de jugadores:', data.data.length, 'jugadores');
+          queryClient.setQueryData([`/api/games/${id}/players`], data.data);
+        }
+        
         // Si el juego terminó, mostrar toast y generar crónica
         if (data.type === 'game-finished') {
           queryClient.invalidateQueries({ queryKey: [`/api/games/${id}`] });

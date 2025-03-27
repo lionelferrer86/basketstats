@@ -339,7 +339,8 @@ export function registerRoutes(app: Express): Server {
 
   app.get("/api/games/:id", async (req, res) => {
     try {
-      const game = await storage.getGame(parseInt(req.params.id));
+      const gameId = parseInt(req.params.id);
+      const game = await storage.getGame(gameId);
       if (!game) {
         res.status(404).json({ message: "Juego no encontrado" });
         return;
@@ -349,6 +350,15 @@ export function registerRoutes(app: Express): Server {
       if (game.status === "pending") {
         console.log(`Iniciando juego ${game.id} automáticamente`);
         const updatedGame = await storage.updateGameStatus(game.id, "in_progress");
+        
+        // Obtener jugadores después de la inicialización
+        const gamePlayers = await storage.getGamePlayers(gameId);
+        console.log(`Juego ${gameId} iniciado con ${gamePlayers.length} jugadores`);
+        
+        // Notificar a los clientes sobre la actualización del juego y los jugadores
+        broadcastUpdate(gameId, 'game-update', updatedGame);
+        broadcastUpdate(gameId, 'players-update', gamePlayers);
+        
         res.json(updatedGame);
         return;
       }

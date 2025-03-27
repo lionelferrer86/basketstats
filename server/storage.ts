@@ -295,20 +295,38 @@ export class DatabaseStorage implements IStorage {
     const game = await this.getGame(gameId);
     if (!game) throw new Error(`Juego ${gameId} no encontrado`);
 
-    // Obtener los jugadores de ambos equipos que no estén en otro juego
-    const availablePlayers = await db
-      .select()
-      .from(players)
-      .where(and(
-        or(
-          eq(players.team, game.homeTeamId.toString()),
-          eq(players.team, game.awayTeamId.toString())
-        ),
-        isNull(players.gameId)
+    // Liberar jugadores que estén en otros juegos pero pertenezcan a los equipos actuales
+    await db
+      .update(players)
+      .set({ 
+        gameId: null,
+        points: 0,
+        twoPointShots: 0,
+        threePointShots: 0,
+        onePointShots: 0,
+        rebounds: 0,
+        assists: 0,
+        blocks: 0,
+        fouls: 0
+      })
+      .where(or(
+        eq(players.team, game.homeTeamId.toString()), 
+        eq(players.team, game.awayTeamId.toString())
       ));
 
+    // Obtener todos los jugadores de ambos equipos
+    const teamPlayers = await db
+      .select()
+      .from(players)
+      .where(or(
+        eq(players.team, game.homeTeamId.toString()),
+        eq(players.team, game.awayTeamId.toString())
+      ));
+
+    console.log(`Inicializando ${teamPlayers.length} jugadores para el juego ${gameId}`);
+    
     // Asignar el gameId a todos los jugadores disponibles
-    for (const player of availablePlayers) {
+    for (const player of teamPlayers) {
       await db
         .update(players)
         .set({ 
@@ -323,7 +341,12 @@ export class DatabaseStorage implements IStorage {
           fouls: 0
         })
         .where(eq(players.id, player.id));
+      
+      console.log(`Jugador ${player.name} (#${player.number}) del equipo ${player.team} asignado al partido ${gameId}`);
     }
+    
+    // Notificar que los jugadores han sido asignados al partido
+    console.log(`Inicialización de jugadores para el partido ${gameId} completada.`);
   }
 
   async updateGameScore(gameId: number, homeScore: number, awayScore: number): Promise<Game> {
