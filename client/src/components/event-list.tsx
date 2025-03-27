@@ -153,8 +153,16 @@ export function EventList() {
   
   // Determinar si un evento se puede eliminar (solo permitir eliminar los últimos 3 eventos)
   const isDeleteAllowed = (index: number, event: GameEvent) => {
+    // No permitir eliminar eventos de finalización de partido o cuartos
+    if (event.eventType.includes("Fin del partido") || 
+        event.eventType.includes("Fin del") || 
+        event.eventType.includes("cuarto") ||
+        event.eventType.includes("Over Time")) {
+      return false;
+    }
+    
     // Solo mostrar botones de eliminación para los primeros 3 eventos (los más recientes)
-    return index < 3 && !event.eventType.includes("Fin del partido");
+    return index < 3;
   };
 
   return (
