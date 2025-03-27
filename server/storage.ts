@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { eq, and, or, isNull } from "drizzle-orm";
+import { eq, and, or, isNull, inArray, not } from "drizzle-orm";
 import { 
   teams, players, gameEvents, games,
   type Team, type InsertTeam,
@@ -306,7 +306,32 @@ export class DatabaseStorage implements IStorage {
     const game = await this.getGame(gameId);
     if (!game) throw new Error(`Juego ${gameId} no encontrado`);
 
-    // Liberar jugadores que estén en otros juegos pero pertenezcan a los equipos actuales
+    // Obtener juegos finalizados
+    const finishedGames = await db
+      .select()
+      .from(games)
+      .where(eq(games.status, 'finished'));
+    
+    const finishedGameIds = finishedGames.map(g => g.id);
+    console.log(`Se encontraron ${finishedGameIds.length} partidos finalizados que serán preservados`);
+
+    // Obtener jugadores que ya están en partidos finalizados
+    const playersInFinishedGames = await db
+      .select()
+      .from(players)
+      .where(and(
+        inArray(players.gameId, finishedGameIds),
+        or(
+          eq(players.team, game.homeTeamId.toString()),
+          eq(players.team, game.awayTeamId.toString()),
+          eq(players.team, "") // También incluir jugadores "eliminados" pero preservados
+        )
+      ));
+    
+    const preservedPlayerIds = playersInFinishedGames.map(p => p.id);
+    console.log(`Preservando ${preservedPlayerIds.length} jugadores en partidos finalizados`);
+
+    // Liberar jugadores que estén en otros juegos NO finalizados
     await db
       .update(players)
       .set({ 
@@ -320,23 +345,33 @@ export class DatabaseStorage implements IStorage {
         blocks: 0,
         fouls: 0
       })
-      .where(or(
-        eq(players.team, game.homeTeamId.toString()), 
-        eq(players.team, game.awayTeamId.toString())
+      .where(and(
+        or(
+          eq(players.team, game.homeTeamId.toString()), 
+          eq(players.team, game.awayTeamId.toString())
+        ),
+        // Solo afectar a jugadores que no están en partidos finalizados
+        not(inArray(players.id, preservedPlayerIds)),
+        // Y que no estén en juegos finalizados
+        not(inArray(players.gameId, finishedGameIds))
       ));
 
-    // Obtener todos los jugadores de ambos equipos
+    // Obtener todos los jugadores de ambos equipos que no están en partidos finalizados
     const teamPlayers = await db
       .select()
       .from(players)
-      .where(or(
-        eq(players.team, game.homeTeamId.toString()),
-        eq(players.team, game.awayTeamId.toString())
+      .where(and(
+        or(
+          eq(players.team, game.homeTeamId.toString()),
+          eq(players.team, game.awayTeamId.toString())
+        ),
+        // Excluir jugadores ya asociados a partidos finalizados
+        not(inArray(players.id, preservedPlayerIds))
       ));
 
     console.log(`Inicializando ${teamPlayers.length} jugadores para el juego ${gameId}`);
     
-    // Asignar el gameId a todos los jugadores disponibles
+    // Asignar el gameId solo a jugadores que no están en partidos finalizados
     for (const player of teamPlayers) {
       await db
         .update(players)
