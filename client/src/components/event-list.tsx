@@ -2,7 +2,7 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import type { GameEvent } from "@shared/schema";
+import type { GameEvent, Game } from "@shared/schema";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { useParams } from "wouter";
@@ -18,11 +18,21 @@ export function EventList() {
     queryKey: [`/api/games/${gameId}/events`],
     enabled: !!gameId
   });
+  
+  // Obtener el estado actual del juego
+  const { data: currentGame } = useQuery<Game>({
+    queryKey: [`/api/games/${gameId}`],
+    enabled: !!gameId
+  });
+  
   const { teamNames } = useTeamNames();
   const queryClient = useQueryClient();
   const wsRef = useRef<WebSocket | null>(null);
   const { toast } = useToast();
   const [deleting, setDeleting] = useState(false);
+  
+  // Verificar si el juego está finalizado
+  const isGameFinished = currentGame?.status === "finished";
   
   // Mutación para eliminar un evento
   const deleteEventMutation = useMutation({
@@ -153,6 +163,11 @@ export function EventList() {
   
   // Determinar si un evento se puede eliminar (solo permitir eliminar los últimos 3 eventos)
   const isDeleteAllowed = (index: number, event: GameEvent) => {
+    // Si el juego está finalizado, no permitir borrar ningún evento
+    if (isGameFinished) {
+      return false;
+    }
+    
     // No permitir eliminar eventos de finalización de partido o cuartos
     if (event.eventType.includes("Fin del partido") || 
         event.eventType.includes("Fin del") || 
