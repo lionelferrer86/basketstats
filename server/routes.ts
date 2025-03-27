@@ -228,6 +228,33 @@ export function registerRoutes(app: Express): Server {
       });
     }
   });
+  
+  app.delete("/api/events/:id", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const event = await storage.deleteEvent(eventId);
+      
+      // Notificar a todos los clientes conectados sobre la eliminación del evento
+      broadcastUpdate(event.gameId, 'event-deleted', { eventId: event.id, gameId: event.gameId });
+      
+      // Obtener el juego actualizado para enviar las puntuaciones actualizadas
+      const game = await storage.getGame(event.gameId);
+      if (game) {
+        broadcastUpdate(event.gameId, 'game-update', game);
+      }
+      
+      // Obtener jugadores actualizados si el evento afectaba a estadísticas
+      if (event.playerId) {
+        const players = await storage.getGamePlayers(event.gameId);
+        broadcastUpdate(event.gameId, 'players-update', players);
+      }
+      
+      res.json({ message: "Evento eliminado correctamente", eventId: event.id });
+    } catch (error: any) {
+      console.error("Error al eliminar evento:", error);
+      res.status(400).json({ error: error.message });
+    }
+  });
 
   app.post("/api/events", async (req, res) => {
     const result = insertEventSchema.safeParse(req.body);

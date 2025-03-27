@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -6,7 +6,11 @@ import type { GameEvent } from "@shared/schema";
 import { useTeamNames } from "@/contexts/TeamContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { useParams } from "wouter";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Trash2 } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export function EventList() {
   const { id: gameId } = useParams();
@@ -17,6 +21,29 @@ export function EventList() {
   const { teamNames } = useTeamNames();
   const queryClient = useQueryClient();
   const wsRef = useRef<WebSocket | null>(null);
+  const { toast } = useToast();
+  const [deleting, setDeleting] = useState(false);
+  
+  // Mutación para eliminar un evento
+  const deleteEventMutation = useMutation({
+    mutationFn: async (eventId: number) => {
+      return await apiRequest(`/api/events/${eventId}`, "DELETE");
+    },
+    onSuccess: () => {
+      toast({
+        title: "Evento eliminado",
+        description: "El evento ha sido eliminado correctamente",
+        variant: "default"
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "No se pudo eliminar el evento",
+        variant: "destructive"
+      });
+    }
+  });
 
   // Configurar conexión WebSocket
   useEffect(() => {
@@ -51,6 +78,18 @@ export function EventList() {
         // Si se actualizó el juego, actualizar la caché del juego
         if (data.type === 'game-update') {
           queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}`] });
+        }
+        
+        // Si se eliminó un evento, actualizar la caché
+        if (data.type === 'event-deleted') {
+          queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}/events`] });
+          queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}`] });
+          queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}/players`] });
+        }
+        
+        // Si se actualizaron los jugadores
+        if (data.type === 'players-update') {
+          queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}/players`] });
         }
       } catch (error) {
         console.error("Error procesando mensaje de WebSocket:", error);
@@ -101,6 +140,22 @@ export function EventList() {
   const sortedEvents = [...events].sort((a, b) => 
     new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
   );
+  
+  // Función para manejar la eliminación de un evento
+  const handleDeleteEvent = (eventId: number) => {
+    if (deleting || deleteEventMutation.isPending) return;
+    
+    setDeleting(true);
+    deleteEventMutation.mutate(eventId, {
+      onSettled: () => setDeleting(false)
+    });
+  };
+  
+  // Determinar si un evento se puede eliminar (solo permitir eliminar los últimos 3 eventos)
+  const isDeleteAllowed = (index: number, event: GameEvent) => {
+    // Solo mostrar botones de eliminación para los primeros 3 eventos (los más recientes)
+    return index < 3 && !event.eventType.includes("Fin del partido");
+  };
 
   return (
     <Card className="h-auto">
@@ -109,7 +164,7 @@ export function EventList() {
       </div>
       <div className="p-2 overflow-y-auto" style={{ maxHeight: '400px', height: 'fit-content' }}>
         <AnimatePresence mode="popLayout" initial={false}>
-          {sortedEvents.map(event => (
+          {sortedEvents.map((event, index) => (
             <motion.div 
               key={event.id}
               initial={{ opacity: 0, x: -20 }}
@@ -122,8 +177,21 @@ export function EventList() {
               <div className="flex-1 pr-2">
                 <span>{formatEventMessage(event.eventType)}</span>
               </div>
-              <div className="text-xs text-gray-500 whitespace-nowrap">
-                {format(new Date(event.timestamp), "HH:mm:ss", { locale: es })}
+              <div className="flex items-center gap-2">
+                <div className="text-xs text-gray-500 whitespace-nowrap">
+                  {format(new Date(event.timestamp), "HH:mm:ss", { locale: es })}
+                </div>
+                {isDeleteAllowed(index, event) && (
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-6 w-6 text-red-600 hover:text-red-800 hover:bg-red-100" 
+                    onClick={() => handleDeleteEvent(event.id)}
+                    disabled={deleting || deleteEventMutation.isPending}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
             </motion.div>
           ))}

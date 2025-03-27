@@ -40,6 +40,7 @@ export interface IStorage {
   getTeam(id: number): Promise<Team | undefined>;
   updateGameQuarter(gameId: number, quarter: number): Promise<Game>;
   updateGameChronicle(gameId: number, chronicle: string): Promise<Game>;
+  deleteEvent(eventId: number): Promise<GameEvent>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -501,6 +502,128 @@ export class DatabaseStorage implements IStorage {
 
     if (!game) throw new Error(`Juego ${gameId} no encontrado`);
     return game;
+  }
+  
+  async deleteEvent(eventId: number): Promise<GameEvent> {
+    // Obtener el evento antes de eliminarlo
+    const [event] = await db
+      .select()
+      .from(gameEvents)
+      .where(eq(gameEvents.id, eventId));
+      
+    if (!event) {
+      throw new Error("Evento no encontrado");
+    }
+    
+    // Obtener detalles del evento para revertir cambios
+    const gameId = event.gameId;
+    const game = await this.getGame(gameId);
+    if (!game) throw new Error("Juego no encontrado");
+    
+    // Eliminar el evento
+    await db
+      .delete(gameEvents)
+      .where(eq(gameEvents.id, eventId));
+    
+    // Revertir estadísticas del juego y del jugador, según el tipo de evento
+    if (event.playerId) {
+      const player = await this.getPlayer(event.playerId);
+      if (player) {
+        let pointsAdjustment = 0;
+        let reboundsAdjustment = 0;
+        let assistsAdjustment = 0;
+        let blocksAdjustment = 0;
+        let foulsAdjustment = 0;
+        let isTwoPointer = false;
+        let isThreePointer = false;
+        let isOnePointer = false;
+        
+        // Reversar cambios en puntuación del juego
+        const isHome = parseInt(player.team) === game.homeTeamId;
+        let homeScoreAdjustment = 0;
+        let awayScoreAdjustment = 0;
+        
+        // Determinar qué estadísticas revertir
+        if (event.eventType.includes('anotó')) {
+          if (event.eventType.includes('3 puntos') || event.eventType.includes('tres')) {
+            pointsAdjustment = -3;
+            isThreePointer = true;
+            if (isHome) {
+              homeScoreAdjustment = -3;
+            } else {
+              awayScoreAdjustment = -3;
+            }
+          } else if (event.eventType.includes('1 punto') || event.eventType.includes('tiro libre')) {
+            pointsAdjustment = -1;
+            isOnePointer = true;
+            if (isHome) {
+              homeScoreAdjustment = -1;
+            } else {
+              awayScoreAdjustment = -1;
+            }
+          } else {
+            pointsAdjustment = -2;
+            isTwoPointer = true;
+            if (isHome) {
+              homeScoreAdjustment = -2;
+            } else {
+              awayScoreAdjustment = -2;
+            }
+          }
+        } else if (event.eventType.includes('rebote')) {
+          reboundsAdjustment = -1;
+        } else if (event.eventType.includes('asistencia')) {
+          assistsAdjustment = -1;
+        } else if (event.eventType.includes('tapón')) {
+          blocksAdjustment = -1;
+        } else if (event.eventType.includes('falta')) {
+          foulsAdjustment = -1;
+          
+          // Revertir faltas colectivas
+          if (isHome && game.homeFoulsInQuarter > 0) {
+            await db
+              .update(games)
+              .set({ homeFoulsInQuarter: game.homeFoulsInQuarter - 1 })
+              .where(eq(games.id, gameId));
+          } else if (!isHome && game.awayFoulsInQuarter > 0) {
+            await db
+              .update(games)
+              .set({ awayFoulsInQuarter: game.awayFoulsInQuarter - 1 })
+              .where(eq(games.id, gameId));
+          }
+        }
+        
+        // Actualizar puntuación del juego
+        if (homeScoreAdjustment !== 0 || awayScoreAdjustment !== 0) {
+          await this.updateGameScore(
+            gameId, 
+            Math.max(0, game.homeScore + homeScoreAdjustment),
+            Math.max(0, game.awayScore + awayScoreAdjustment)
+          );
+        }
+        
+        // Actualizar estadísticas del jugador
+        if (pointsAdjustment !== 0 || reboundsAdjustment !== 0 || assistsAdjustment !== 0 || 
+            blocksAdjustment !== 0 || foulsAdjustment !== 0 || isTwoPointer || isThreePointer || isOnePointer) {
+          
+          await db
+            .update(players)
+            .set({
+              points: Math.max(0, player.points + pointsAdjustment),
+              rebounds: Math.max(0, player.rebounds + reboundsAdjustment),
+              assists: Math.max(0, player.assists + assistsAdjustment),
+              blocks: Math.max(0, player.blocks + blocksAdjustment),
+              fouls: Math.max(0, player.fouls + foulsAdjustment),
+              twoPointShots: isTwoPointer ? Math.max(0, player.twoPointShots - 1) : player.twoPointShots,
+              threePointShots: isThreePointer ? Math.max(0, player.threePointShots - 1) : player.threePointShots,
+              onePointShots: isOnePointer ? Math.max(0, player.onePointShots - 1) : player.onePointShots
+            })
+            .where(eq(players.id, player.id));
+        }
+      }
+    }
+    
+    return event;
   }
 }
 
