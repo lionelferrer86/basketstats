@@ -68,7 +68,7 @@ export default function Login() {
             Ingresa la contraseña para acceder al sistema
             {import.meta.env.DEV && (
               <div className="mt-2 text-yellow-600 dark:text-yellow-400 text-sm">
-                En entorno de desarrollo, puedes usar: basquetlbm2024
+                En entorno de desarrollo, puedes usar: LBM25#
               </div>
             )}
           </CardDescription>
