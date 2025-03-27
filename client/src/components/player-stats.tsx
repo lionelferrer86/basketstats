@@ -114,7 +114,7 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           playerId: player.id,
-          team: player.team,
+          team: player.team, // Esto ya es una string según el esquema, así que no hay problema
           eventType,
           points,
           rebounds,

@@ -270,7 +270,8 @@ export default function GameView() {
         // Si originalTeam coincide con homeTeamId, entonces pertenecía al equipo local
         return p.originalTeam === currentGame.homeTeamId.toString();
       }
-      return parseInt(p.team) === currentGame.homeTeamId;
+      // Convertimos ambos a string para comparar correctamente
+      return p.team === currentGame.homeTeamId.toString();
     })
     .sort((a, b) => a.number - b.number);
 
@@ -283,7 +284,8 @@ export default function GameView() {
         // Si originalTeam coincide con awayTeamId, entonces pertenecía al equipo visitante
         return p.originalTeam === currentGame.awayTeamId.toString();
       }
-      return parseInt(p.team) === currentGame.awayTeamId;
+      // Convertimos ambos a string para comparar correctamente
+      return p.team === currentGame.awayTeamId.toString();
     })
     .sort((a, b) => a.number - b.number);
 
