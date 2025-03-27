@@ -286,7 +286,7 @@ export function registerRoutes(app: Express): Server {
   });
 
   app.post("/api/interpret-command", async (req, res) => {
-    const { command, teamNames } = req.body;
+    const { command, teamNames, gameId } = req.body;
     if (!command) {
       res.status(400).json({ message: "El comando es requerido" });
       return;
@@ -300,6 +300,7 @@ export function registerRoutes(app: Express): Server {
     try {
       console.log("Recibido comando para interpretar:", command);
       console.log("Nombres de equipos:", teamNames);
+      console.log("ID del juego:", gameId);
 
       const interpretation = await interpretVoiceCommand(command, teamNames);
       console.log("Interpretación del comando:", interpretation);
@@ -316,23 +317,53 @@ export function registerRoutes(app: Express): Server {
         interpretation.playerId = parseInt(interpretation.playerId);
       }
 
-      // Verificar si el jugador existe antes de procesar el comando
-      const teamIdStr = interpretation.team === 'home' ? '1' : '2';
-      const teamId = parseInt(teamIdStr);
+      // Obtener información del juego para saber los IDs reales de los equipos
+      let homeTeamId = 1;
+      let awayTeamId = 2;
+      
+      if (gameId) {
+        const game = await storage.getGame(gameId);
+        if (game) {
+          homeTeamId = game.homeTeamId;
+          awayTeamId = game.awayTeamId;
+          console.log("IDs de equipo para el juego:", { homeTeamId, awayTeamId });
+        }
+      }
+
+      // Usar los IDs reales de los equipos en lugar de valores estáticos
+      const teamIdStr = interpretation.team === 'home' ? homeTeamId.toString() : awayTeamId.toString();
 
       console.log("Buscando jugador:", {
         number: interpretation.playerId,
         team: teamIdStr,
-        availablePlayers: await storage.getPlayers()
+        teamType: interpretation.team,
+        homeTeamId,
+        awayTeamId
       });
 
-      const player = await storage.getPlayer(interpretation.playerId, teamId);
+      // Usar el ID correcto del equipo para buscar al jugador por número
+      const teamId = parseInt(teamIdStr);
+      
+      // Si es un juego específico, busca el jugador en los jugadores de ese juego
+      let player = null;
+      if (gameId) {
+        const gamePlayers = await storage.getGamePlayers(gameId);
+        console.log("Jugadores del juego:", gamePlayers.map(p => ({ id: p.id, name: p.name, number: p.number, team: p.team })));
+        
+        player = gamePlayers.find(p => 
+          p.number === interpretation.playerId && 
+          p.team === teamIdStr
+        );
+      } else {
+        // Fallback a la búsqueda normal si no es un juego específico
+        player = await storage.getPlayer(interpretation.playerId, teamId);
+      }
 
       if (!player) {
         const teamMsg = interpretation.team === 'home' ? teamNames.home : teamNames.away;
         console.log("Jugador no encontrado:", {
           number: interpretation.playerId,
-          team: teamId,
+          team: teamIdStr,
           teamName: teamMsg
         });
         res.status(404).json({

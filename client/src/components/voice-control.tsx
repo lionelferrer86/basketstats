@@ -136,7 +136,8 @@ export function VoiceControl() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           command: transcription.text,
-          teamNames
+          teamNames,
+          gameId: activeGame?.id
         }),
       });
 
@@ -155,10 +156,23 @@ export function VoiceControl() {
         ? parseInt(interpretation.playerId)
         : interpretation.playerId;
 
-      const player = players.find(p =>
-        p.number === numericPlayerId &&
-        p.team === (interpretation.team === 'home' ? selectedTeams.home?.toString() : selectedTeams.away?.toString())
-      );
+      console.log("Buscando jugador:", { 
+        number: numericPlayerId, 
+        team: interpretation.team,
+        homeTeam: selectedTeams.home?.toString(),
+        awayTeam: selectedTeams.away?.toString()
+      });
+      
+      console.log("Jugadores disponibles:", players.map(p => ({ id: p.id, name: p.name, number: p.number, team: p.team })));
+      
+      // Corregir la comparación para permitir que funcione con cualquier equipo
+      const player = players.find(p => {
+        const isCorrectNumber = p.number === numericPlayerId;
+        const isHomeTeam = interpretation.team === 'home' && p.team === selectedTeams.home?.toString();
+        const isAwayTeam = interpretation.team === 'away' && p.team === selectedTeams.away?.toString();
+        
+        return isCorrectNumber && (isHomeTeam || isAwayTeam);
+      });
 
       if (!player) {
         throw new Error(`No se encontró el jugador número ${numericPlayerId}`);
