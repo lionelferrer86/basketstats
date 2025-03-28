@@ -11,6 +11,7 @@ export function VoiceControl() {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+  const [activeTeam, setActiveTeam] = useState<'home' | 'away' | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioBufferRef = useRef<Blob[]>([]);
   const recordingTimeoutRef = useRef<NodeJS.Timeout>();
@@ -153,13 +154,15 @@ export function VoiceControl() {
         throw new Error("La orden es demasiado corta, por favor intenta de nuevo");
       }
 
+      // Si hay un equipo activo seleccionado, enviar esa información
       const interpretResponse = await fetch("/api/interpret-command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           command: transcription.text,
           teamNames,
-          gameId: activeGame?.id
+          gameId: activeGame?.id,
+          preselectedTeam: activeTeam // Enviamos el equipo preseleccionado
         }),
       });
 
@@ -299,7 +302,7 @@ export function VoiceControl() {
     }
   };
 
-  const toggleRecording = async () => {
+  const toggleRecording = async (team?: 'home' | 'away') => {
     if (!activeGame) {
       toast({
         title: "No hay un juego activo",
@@ -312,6 +315,10 @@ export function VoiceControl() {
     if (isRecording) {
       stopRecording();
     } else {
+      // Si se especifica un equipo, establecerlo como activo
+      if (team) {
+        setActiveTeam(team);
+      }
       await startRecording();
     }
   };
@@ -327,22 +334,32 @@ export function VoiceControl() {
     };
   }, []);
 
+  // Buscar colores de los equipos
+  const getTeamColor = (isHome: boolean) => {
+    if (!currentGame) return "#17408B"; // Color por defecto
+    
+    const teamId = isHome ? currentGame.homeTeamId : currentGame.awayTeamId;
+    if (isHome) {
+      return "#17408B"; // Color del equipo local (NBA blue)
+    } else {
+      return "#C9082A"; // Color del equipo visitante (NBA red)
+    }
+  };
+
   return (
     <Card className="h-auto">
       <div className="p-3 border-b">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">Control de Voz</h2>
-          <button
-            onClick={toggleRecording}
-            className={`p-2 rounded-full transition-colors ${
-              isRecording
-                ? "bg-[#C9082A]"
-                : "bg-[#17408B]"
-            } text-white hover:opacity-90 disabled:opacity-50`}
-            disabled={!activeGame || isProcessing}
-          >
-            {isRecording ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
-          </button>
+          {isRecording && (
+            <button
+              onClick={() => stopRecording()}
+              className="p-2 rounded-full bg-gray-600 text-white hover:opacity-90"
+              disabled={!activeGame || isProcessing}
+            >
+              <MicOff className="h-5 w-5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -356,26 +373,55 @@ export function VoiceControl() {
         ) : isRecording ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span>Grabando{isProcessing ? " y procesando..." : "..."}</span>
+              <span>
+                Grabando para equipo: {activeTeam === 'home' ? teamNames.home : teamNames.away}
+                {isProcessing ? " (procesando...)" : ""}
+              </span>
               {isProcessing && <div className="animate-spin h-4 w-4 border-2 border-[#C9082A] border-t-transparent rounded-full" />}
             </div>
             <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
               <div
-                className={`h-full bg-[#C9082A] ${isRecording ? 'animate-progress' : ''}`}
+                className={`h-full ${activeTeam === 'home' ? 'bg-[#17408B]' : 'bg-[#C9082A]'} ${isRecording ? 'animate-progress' : ''}`}
                 style={{
                   width: '0%'
                 }}
               />
             </div>
-            <p>Di comandos como:</p>
+            <p>Di comandos simplificados como:</p>
             <ul className="list-disc pl-4">
-              <li>"triple para el jugador 10"</li>
-              <li>"rebote para el número 21"</li>
+              <li>"triple para el 10"</li>
+              <li>"rebote para el 21"</li>
               <li>"canasta del 15"</li>
             </ul>
           </div>
         ) : (
-          "Haz clic en el micrófono para activar el control de voz"
+          <div className="space-y-4">
+            <p>Selecciona un equipo para activar el control de voz:</p>
+            <div className="flex gap-2 flex-col sm:flex-row">
+              <button
+                onClick={() => {
+                  toggleRecording('home');
+                }}
+                className="p-2 rounded flex-1 flex items-center justify-center gap-2 text-white"
+                style={{ backgroundColor: getTeamColor(true) }}
+                disabled={!activeGame || isProcessing}
+              >
+                <Mic className="h-5 w-5" />
+                <span>{teamNames.home}</span>
+              </button>
+              <button
+                onClick={() => {
+                  toggleRecording('away');
+                }}
+                className="p-2 rounded flex-1 flex items-center justify-center gap-2 text-white"
+                style={{ backgroundColor: getTeamColor(false) }}
+                disabled={!activeGame || isProcessing}
+              >
+                <Mic className="h-5 w-5" />
+                <span>{teamNames.away}</span>
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </Card>

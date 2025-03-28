@@ -29,10 +29,16 @@ function broadcastUpdate(gameId: number, type: string, data: any) {
   });
 }
 
-async function interpretVoiceCommand(command: string, teamNames: { home: string; away: string }) {
+async function interpretVoiceCommand(command: string, teamNames: { home: string; away: string }, preselectedTeam?: 'home' | 'away') {
   try {
     console.log("Interpretando comando:", command);
     console.log("Nombres de equipos:", teamNames);
+    console.log("Equipo preseleccionado:", preselectedTeam || "ninguno");
+
+    const teamContext = preselectedTeam 
+      ? `El equipo ya está preseleccionado como "${preselectedTeam}" (${preselectedTeam === 'home' ? teamNames.home : teamNames.away}).
+         DEBES usar exactamente team: "${preselectedTeam}" en tu respuesta, independientemente de lo que diga el comando.` 
+      : `Si no se menciona el equipo, asume "home".`;
 
     const response = await openai.chat.completions.create({
       model: "gpt-3.5-turbo-0125",
@@ -61,7 +67,7 @@ REGLAS:
    - Visitante → team: "away"
    - Si se menciona "${teamNames.home}" → team: "home"
    - Si se menciona "${teamNames.away}" → team: "away"
-   - Si no se menciona el equipo, asume "home"
+   - ${teamContext}
 
 3. Tipo de canasta:
    - "triple", "tres", "3 puntos" → "Anotación de 3 puntos"
@@ -336,7 +342,7 @@ export function registerRoutes(app: Express): Server {
   });
 
   app.post("/api/interpret-command", async (req, res) => {
-    const { command, teamNames, gameId } = req.body;
+    const { command, teamNames, gameId, preselectedTeam } = req.body;
     if (!command) {
       res.status(400).json({ message: "El comando es requerido" });
       return;
@@ -351,8 +357,9 @@ export function registerRoutes(app: Express): Server {
       console.log("Recibido comando para interpretar:", command);
       console.log("Nombres de equipos:", teamNames);
       console.log("ID del juego:", gameId);
+      console.log("Equipo preseleccionado:", preselectedTeam || "ninguno");
 
-      const interpretation = await interpretVoiceCommand(command, teamNames);
+      const interpretation = await interpretVoiceCommand(command, teamNames, preselectedTeam);
       console.log("Interpretación del comando:", interpretation);
 
       if (!interpretation) {
