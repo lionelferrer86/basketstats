@@ -414,6 +414,13 @@ export default function GameView() {
               players={players}
               showStats={showTeamStats}
               setShowStats={setShowTeamStats}
+              onStartRecording={(team) => {
+                // Buscar la referencia al componente VoiceControl y llamar a su método toggleRecording
+                if (typeof window !== 'undefined') {
+                  const event = new CustomEvent('start-voice-recording', { detail: { team } });
+                  window.dispatchEvent(event);
+                }
+              }}
             />
             <div className="flex flex-col gap-2">
               {/* Mostrar botones de control del partido solo para administradores */}

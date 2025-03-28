@@ -3,17 +3,29 @@ import { useTeamNames } from "@/contexts/TeamContext";
 import { TeamStatsDialog } from "./team-stats-dialog";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Player as GamePlayer, Game } from "@shared/schema";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Mic } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useAuth, UserRole } from "@/contexts/AuthContext";
 
 interface ScoreboardProps {
   game: Game;
   players: GamePlayer[];
   showStats: boolean;
   setShowStats: (show: boolean) => void;
+  onStartRecording?: (team: 'home' | 'away') => void;
 }
 
-export function Scoreboard({ game, players, showStats, setShowStats }: ScoreboardProps) {
+export function Scoreboard({ 
+  game,
+  players,
+  showStats,
+  setShowStats,
+  onStartRecording
+}: ScoreboardProps) {
   const { teamNames } = useTeamNames();
+  const { userRole } = useAuth();
+  const isAdmin = userRole === UserRole.ADMIN;
+  const isGameActive = game.status === "in_progress";
 
   const homeInBonus = game.homeFoulsInQuarter >= 5;
   const awayInBonus = game.awayFoulsInQuarter >= 5;
@@ -34,10 +46,9 @@ export function Scoreboard({ game, players, showStats, setShowStats }: Scoreboar
                       animate={{ scale: 1 }}
                       className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full"
                     />
-                    <AlertTriangle 
-                      className="w-6 h-6 text-red-500" 
-                      title="Equipo en bonus"
-                    />
+                    <span title="Equipo en bonus">
+                      <AlertTriangle className="w-6 h-6 text-red-500" />
+                    </span>
                   </div>
                 )}
               </div>
@@ -53,6 +64,20 @@ export function Scoreboard({ game, players, showStats, setShowStats }: Scoreboar
                   {game.homeScore}
                 </motion.div>
               </AnimatePresence>
+              
+              {/* Botón de registro para equipo local */}
+              {isAdmin && isGameActive && onStartRecording && (
+                <div className="mt-4">
+                  <Button
+                    onClick={() => onStartRecording('home')}
+                    className="p-2 rounded flex items-center justify-center gap-2 text-white"
+                    style={{ backgroundColor: "#C9082A" }}
+                  >
+                    <Mic className="h-5 w-5" />
+                    <span>Registrar evento</span>
+                  </Button>
+                </div>
+              )}
             </div>
 
             <div className="text-2xl font-bold px-8">VS</div>
@@ -68,10 +93,9 @@ export function Scoreboard({ game, players, showStats, setShowStats }: Scoreboar
                       animate={{ scale: 1 }}
                       className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full"
                     />
-                    <AlertTriangle 
-                      className="w-6 h-6 text-red-500" 
-                      title="Equipo en bonus"
-                    />
+                    <span title="Equipo en bonus">
+                      <AlertTriangle className="w-6 h-6 text-red-500" />
+                    </span>
                   </div>
                 )}
               </div>
@@ -87,6 +111,20 @@ export function Scoreboard({ game, players, showStats, setShowStats }: Scoreboar
                   {game.awayScore}
                 </motion.div>
               </AnimatePresence>
+              
+              {/* Botón de registro para equipo visitante */}
+              {isAdmin && isGameActive && onStartRecording && (
+                <div className="mt-4">
+                  <Button
+                    onClick={() => onStartRecording('away')}
+                    className="p-2 rounded flex items-center justify-center gap-2 text-white"
+                    style={{ backgroundColor: "#17408B" }}
+                  >
+                    <Mic className="h-5 w-5" />
+                    <span>Registrar evento</span>
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </div>

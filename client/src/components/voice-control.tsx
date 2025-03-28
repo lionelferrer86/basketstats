@@ -382,7 +382,21 @@ export function VoiceControl() {
   };
 
   useEffect(() => {
+    // Escuchar el evento personalizado para iniciar la grabación desde el Scoreboard
+    const handleStartRecording = (event: CustomEvent) => {
+      const { team } = event.detail;
+      if (team && (team === 'home' || team === 'away')) {
+        toggleRecording(team);
+      }
+    };
+
+    // Añadir el event listener
+    window.addEventListener('start-voice-recording', handleStartRecording as EventListener);
+
     return () => {
+      // Limpiar el event listener al desmontar el componente
+      window.removeEventListener('start-voice-recording', handleStartRecording as EventListener);
+      
       if (recordingTimeoutRef.current) {
         clearTimeout(recordingTimeoutRef.current);
       }
@@ -456,30 +470,9 @@ export function VoiceControl() {
           </div>
         ) : (
           <div className="space-y-4">
-            <p>Selecciona un equipo para activar el control de voz:</p>
-            <div className="flex gap-2 flex-col sm:flex-row">
-              <button
-                onClick={() => {
-                  toggleRecording('home');
-                }}
-                className="p-2 rounded flex-1 flex items-center justify-center gap-2 text-white"
-                style={{ backgroundColor: getTeamColor(true) }}
-                disabled={!activeGame || isProcessing}
-              >
-                <Mic className="h-5 w-5" />
-                <span>{teamNames.home}</span>
-              </button>
-              <button
-                onClick={() => {
-                  toggleRecording('away');
-                }}
-                className="p-2 rounded flex-1 flex items-center justify-center gap-2 text-white"
-                style={{ backgroundColor: getTeamColor(false) }}
-                disabled={!activeGame || isProcessing}
-              >
-                <Mic className="h-5 w-5" />
-                <span>{teamNames.away}</span>
-              </button>
+            <p>Estado: listo para grabar</p>
+            <div className="bg-gray-100 p-3 rounded">
+              <p>Para iniciar la grabación, haz clic en los botones "Registrar evento" que aparecen debajo de los puntos de cada equipo en el marcador.</p>
             </div>
             <div className="text-xs mt-2 italic text-gray-500 border-t pt-2">
               <p>Al seleccionar un equipo, podrás dar comandos de voz <strong>sin necesidad de mencionar el nombre del equipo</strong>.</p>
