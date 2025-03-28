@@ -497,30 +497,20 @@ export function VoiceControl() {
           "El juego requiere ser activado. Ve a la página de partidos y cambia su estado a 'En progreso'."
         ) : isRecording ? (
           <div className="space-y-2">
-            <div className="flex items-center justify-between bg-gray-800 text-white p-3 rounded-lg shadow-lg">
-              <div className="flex items-center">
-                <span className="relative mr-2">
-                  <Mic className={`h-5 w-5 ${activeTeam === 'home' ? 'text-[#ff5252]' : 'text-[#3965c3]'}`} />
-                  <span className={`absolute -top-1 -right-1 w-2 h-2 ${activeTeam === 'home' ? 'bg-[#ff5252]' : 'bg-[#3965c3]'} rounded-full animate-ping`}></span>
-                </span>
-                <span className="font-medium">
-                  Grabando para: <span className={`${activeTeam === 'home' ? 'text-[#ff5252]' : 'text-[#3965c3]'}`}>{activeTeam === 'home' ? teamNames.home : teamNames.away}</span>
-                  {isProcessing ? " (procesando...)" : ""}
-                </span>
-              </div>
-              {isProcessing && <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full" />}
+            <div className="flex items-center justify-between">
+              <span>
+                Grabando para equipo: <strong>{activeTeam === 'home' ? teamNames.home : teamNames.away}</strong>
+                {isProcessing ? " (procesando...)" : ""}
+              </span>
+              {isProcessing && <div className="animate-spin h-4 w-4 border-2 border-[#C9082A] border-t-transparent rounded-full" />}
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden relative">
+            <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
               <div
-                className={`h-full ${activeTeam === 'home' ? 'bg-[#17408B]' : 'bg-[#C9082A]'}`}
+                className={`h-full ${activeTeam === 'home' ? 'bg-[#C9082A]' : 'bg-[#17408B]'} animate-progress`}
                 style={{
-                  width: isRecording ? '100%' : '0%',
-                  transition: 'width 5s linear'
+                  width: '0%'
                 }}
               />
-              {isRecording && (
-                <div className="absolute top-0 left-0 h-full w-2 bg-white opacity-70 animate-recording-pulse"></div>
-              )}
             </div>
             <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-200 mt-2">
               <p className="font-medium text-sm mb-2">Comandos disponibles:</p>
