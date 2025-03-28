@@ -139,14 +139,19 @@ export function VoiceControl() {
 
     try {
       setIsProcessing(true);
-      // Usar formato wav que es compatible con OpenAI
+      // Usar el formato webm para mantener compatibilidad con OpenAI
+      const mimeType = 'audio/webm';
+      const fileExtension = 'webm';
+      
+      console.log(`Procesando audio con formato: ${mimeType}, extensión: ${fileExtension}`);
+      
       const audioBlob = new Blob(audioBufferRef.current, {
-        type: 'audio/wav'
+        type: mimeType
       });
       audioBufferRef.current = [];
 
       const formData = new FormData();
-      formData.append('file', audioBlob, 'audio.wav');
+      formData.append('file', audioBlob, `audio.${fileExtension}`);
       formData.append('model', 'whisper-1');
       formData.append('language', 'es');
       formData.append('response_format', 'json');
@@ -275,9 +280,19 @@ export function VoiceControl() {
       setHasPermission(true);
       audioBufferRef.current = [];
 
-      // Usar audio/webm para grabación, que es ampliamente compatible con navegadores
+      // Usar un formato específico compatible con OpenAI
+      let mimeType = 'audio/webm';
+      
+      // Intentar usar audio/webm con el codec opus que es ampliamente soportado
+      if (MediaRecorder.isTypeSupported('audio/webm; codecs=opus')) {
+        mimeType = 'audio/webm; codecs=opus';
+      }
+      
+      console.log(`Usando formato de grabación: ${mimeType}`);
+      
+      // Usar el formato detectado
       const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: 'audio/webm'
+        mimeType: mimeType
       });
 
       mediaRecorder.ondataavailable = (event) => {
