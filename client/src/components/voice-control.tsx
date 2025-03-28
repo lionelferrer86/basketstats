@@ -340,17 +340,17 @@ export function VoiceControl() {
         window.dispatchEvent(event);
       }
 
-      // Establecer un tiempo máximo de grabación (5 segundos)
+      // Establecer un tiempo máximo de grabación (4 segundos)
       recordingTimeoutRef.current = setTimeout(() => {
         if (mediaRecorderRef.current?.state === "recording") {
           mediaRecorderRef.current.stop();
           setIsRecording(false);
         }
-      }, 5000);
+      }, 4000);
 
       toast({
         title: "Control de voz activado",
-        description: "Di tu orden claramente (máximo 5 segundos)"
+        description: "Di tu orden claramente (máximo 4 segundos)"
       });
     } catch (error: any) {
       console.error("Error al iniciar la grabación:", error);
@@ -489,7 +489,7 @@ export function VoiceControl() {
             <ol className="list-decimal pl-5 space-y-2">
               <li>Haz clic en el botón <strong>"Registrar evento"</strong> debajo de los puntos del equipo correspondiente.</li>
               <li>El botón cambiará a <strong>"Detener grabación"</strong> mientras estés grabando.</li>
-              <li>Di tu comando de voz claramente (tienes 5 segundos).</li>
+              <li>Di tu comando de voz claramente (tienes 4 segundos).</li>
               <li>La grabación se detendrá automáticamente o puedes hacer clic nuevamente en el botón para detenerla antes.</li>
             </ol>
             
@@ -553,15 +553,10 @@ export function VoiceControl() {
                 {isProcessing && <div className="animate-spin h-4 w-4 border-2 border-[#C9082A] border-t-transparent rounded-full" />}
               </div>
               
-              {/* Barra de progreso de 5 segundos */}
+              {/* Barra de progreso de 4 segundos */}
               <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-[#C9082A] to-[#17408B] animate-progress"
-                  style={{
-                    animationDuration: '5s',
-                    animationIterationCount: '1',
-                    animationFillMode: 'forwards'
-                  }}
                 />
               </div>
               

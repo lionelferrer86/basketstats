@@ -23,12 +23,20 @@
   }
 }
 
+@keyframes progress-animation {
+  0% {
+    width: 0%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
 @layer utilities {
   .animate-recording-pulse {
     animation: recording-pulse 1.5s infinite linear;
   }
   .animate-progress {
-    width: 100% !important;
-    transition: width 5s linear;
+    animation: progress-animation 4s linear forwards;
   }
 }
