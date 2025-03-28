@@ -44,16 +44,17 @@ export function NavBar() {
                 className="flex items-center gap-2"
               >
                 <Users className="h-4 w-4" />
-                Administrar Equipos
+                <span className="hidden md:inline">Administrar Equipos</span>
+                <span className="md:hidden">Equipos</span>
               </Button>
             </Link>
           )}
         </div>
         
         <div className="flex items-center">
-          {/* Mostrar indicador de rol de administrador */}
+          {/* Mostrar indicador de rol de administrador (oculto en móvil) */}
           {userRole === UserRole.ADMIN && (
-            <div className="flex items-center gap-1 text-green-600 dark:text-green-400 mr-4">
+            <div className="hidden md:flex items-center gap-1 text-green-600 dark:text-green-400 mr-4">
               <ShieldCheck className="h-4 w-4" />
               <span className="text-sm">Admin</span>
             </div>
