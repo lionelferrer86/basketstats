@@ -7,6 +7,13 @@ import { queryClient } from "@/lib/queryClient";
 import { useTeamNames } from "@/contexts/TeamContext";
 import type { Game, Player } from "@shared/schema";
 
+// Extender la interfaz Window para poder utilizar una propiedad global temporal
+declare global {
+  interface Window {
+    selectedTeamTemp?: 'home' | 'away';
+  }
+}
+
 export function VoiceControl() {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -320,9 +327,13 @@ export function VoiceControl() {
       setIsRecording(true);
       
       // Emitir evento de grabación iniciada
-      if (typeof window !== 'undefined' && activeTeam) {
+      // Importante: Usar el equipo seleccionado actual, no el estado activeTeam
+      // que podría no estar actualizado todavía en el renderizado
+      if (typeof window !== 'undefined') {
+        // Usar window.selectedTeamTemp (definido en toggleRecording) o lastSelectedTeam o activeTeam
+        const teamToEmit = window.selectedTeamTemp || lastSelectedTeam || activeTeam;
         const event = new CustomEvent('voice-recording-started', { 
-          detail: { team: activeTeam } 
+          detail: { team: teamToEmit } 
         });
         window.dispatchEvent(event);
       }
@@ -384,22 +395,22 @@ export function VoiceControl() {
     if (selectedTeam) {
       console.log(`=== USUARIO SELECCIONÓ EXPLÍCITAMENTE EL EQUIPO: ${selectedTeam} ===`);
       
-      // 1. Actualizar el estado de forma síncrona
+      // 1. Actualizar el estado local inmediatamente
       setActiveTeam(selectedTeam);
       
-      // 2. IMPORTANTE: Guardar el equipo seleccionado en nuestra variable local
-      // para asegurar que no se pierda durante el procesamiento
+      // 2. IMPORTANTE: Guardar el equipo seleccionado en nuestra variable global
+      // para asegurar que no se pierda durante el procesamiento asíncrono
       setLastSelectedTeam(selectedTeam);
       
-      // 3. Usar directamente el valor seleccionado en lugar de confiar en el estado de React
-      const teamToUse = selectedTeam;
-      console.log(`Iniciando grabación para equipo (método directo): ${teamToUse}`);
+      // 3. IMPORTANTE: Actualizar la variable en el contexto para que esté disponible
+      // para cualquier componente que la necesite antes del siguiente render
+      window.selectedTeamTemp = selectedTeam;
       
-      // 3. Pequeña pausa para que la UI se actualice, pero usando el valor seleccionado directamente
-      setTimeout(() => {
-        console.log(`Comprobando estado antes de grabación: activeTeam=${activeTeam}, selección explícita=${teamToUse}`);
-        startRecording();
-      }, 300);
+      console.log(`Iniciando grabación para equipo (método directo): ${selectedTeam}`);
+      
+      // 4. Comenzar grabación con el equipo seleccionado explícitamente
+      // No usamos activeTeam porque podría no estar actualizado todavía
+      startRecording();
     } else {
       // Si no se proporciona un equipo, verificar que tengamos uno activo
       if (!activeTeam) {
