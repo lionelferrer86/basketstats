@@ -113,7 +113,7 @@ export function Scoreboard({
               
               {/* Botón de registro para equipo local */}
               {isAdmin && isGameActive && onStartRecording && (
-                <div className="mt-4">
+                <div className="mt-4 flex justify-center">
                   <Button
                     onClick={() => handleRecordButtonClick('home')}
                     className={`p-2 rounded flex items-center justify-center gap-2 text-white ${isHomeRecording ? 'animate-pulse' : ''}`}
@@ -172,7 +172,7 @@ export function Scoreboard({
               
               {/* Botón de registro para equipo visitante */}
               {isAdmin && isGameActive && onStartRecording && (
-                <div className="mt-4">
+                <div className="mt-4 flex justify-center">
                   <Button
                     onClick={() => handleRecordButtonClick('away')}
                     className={`p-2 rounded flex items-center justify-center gap-2 text-white ${isAwayRecording ? 'animate-pulse' : ''}`}
