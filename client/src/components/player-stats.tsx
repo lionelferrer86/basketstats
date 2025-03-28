@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import type { Player, Game } from "@shared/schema";
+import { useAuth, UserRole } from "@/contexts/AuthContext";
 
 interface PlayerStatsProps {
   players: Player[];
@@ -75,6 +76,8 @@ function StatsDialog({ player, isOpen, onClose }: {
 
 export function PlayerStats({ players, gameId }: PlayerStatsProps) {
   const { toast } = useToast();
+  const { userRole } = useAuth(); // Obtener el rol del usuario
+  const isAdmin = userRole === UserRole.ADMIN; // Verificar si el usuario es administrador
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const MAX_FOULS = 5;
 
@@ -222,97 +225,115 @@ export function PlayerStats({ players, gameId }: PlayerStatsProps) {
                     </Button>
                   </div>
 
-                  <div className="flex gap-1">
-                    <Button
-                      size="sm"
-                      onClick={() => addEvent.mutateAsync({
-                        player,
-                        eventType: "Anotación de 3 puntos",
-                        points: 3,
-                      })}
-                      className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
-                      disabled={hasFouledOut || isGameFinished}
-                    >
-                      +3
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => addEvent.mutateAsync({
-                        player,
-                        eventType: "Anotación de 2 puntos",
-                        points: 2,
-                      })}
-                      className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
-                      disabled={hasFouledOut || isGameFinished}
-                    >
-                      +2
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => addEvent.mutateAsync({
-                        player,
-                        eventType: "Anotación de 1 punto",
-                        points: 1,
-                      })}
-                      className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
-                      disabled={hasFouledOut || isGameFinished}
-                    >
-                      +1
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => addEvent.mutateAsync({
-                        player,
-                        eventType: "Capturó un rebote",
-                        rebounds: 1,
-                      })}
-                      className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
-                      disabled={hasFouledOut || isGameFinished}
-                    >
-                      REB
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => addEvent.mutateAsync({
-                        player,
-                        eventType: "Dio una asistencia",
-                        assists: 1,
-                      })}
-                      className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
-                      disabled={hasFouledOut || isGameFinished}
-                    >
-                      AST
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => addEvent.mutateAsync({
-                        player,
-                        eventType: "Realizó un tapón",
-                        blocks: 1,
-                      })}
-                      className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
-                      disabled={hasFouledOut || isGameFinished}
-                    >
-                      BLK
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => addEvent.mutateAsync({
-                        player,
-                        eventType: "falta",
-                      })}
-                      className={`${
-                        hasFouledOut
-                          ? "bg-red-600"
-                          : isWarning
-                            ? "bg-yellow-500 hover:bg-opacity-90"
-                            : "bg-[#FF6B6B] hover:bg-opacity-90"
-                      } h-7 px-2 flex-1`}
-                      disabled={hasFouledOut || isGameFinished}
-                    >
-                      FALTA ({player.fouls})
-                    </Button>
-                  </div>
+                  {/* Mostrar botones de acciones solo para administradores */}
+                  {isAdmin ? (
+                    <div className="flex gap-1">
+                      <Button
+                        size="sm"
+                        onClick={() => addEvent.mutateAsync({
+                          player,
+                          eventType: "Anotación de 3 puntos",
+                          points: 3,
+                        })}
+                        className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
+                        disabled={hasFouledOut || isGameFinished}
+                      >
+                        +3
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => addEvent.mutateAsync({
+                          player,
+                          eventType: "Anotación de 2 puntos",
+                          points: 2,
+                        })}
+                        className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
+                        disabled={hasFouledOut || isGameFinished}
+                      >
+                        +2
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => addEvent.mutateAsync({
+                          player,
+                          eventType: "Anotación de 1 punto",
+                          points: 1,
+                        })}
+                        className="bg-[#C9082A] hover:bg-opacity-90 h-7 px-2 flex-1"
+                        disabled={hasFouledOut || isGameFinished}
+                      >
+                        +1
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => addEvent.mutateAsync({
+                          player,
+                          eventType: "Capturó un rebote",
+                          rebounds: 1,
+                        })}
+                        className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
+                        disabled={hasFouledOut || isGameFinished}
+                      >
+                        REB
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => addEvent.mutateAsync({
+                          player,
+                          eventType: "Dio una asistencia",
+                          assists: 1,
+                        })}
+                        className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
+                        disabled={hasFouledOut || isGameFinished}
+                      >
+                        AST
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => addEvent.mutateAsync({
+                          player,
+                          eventType: "Realizó un tapón",
+                          blocks: 1,
+                        })}
+                        className="bg-[#17408B] hover:bg-opacity-90 h-7 px-2 flex-1"
+                        disabled={hasFouledOut || isGameFinished}
+                      >
+                        BLK
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => addEvent.mutateAsync({
+                          player,
+                          eventType: "falta",
+                        })}
+                        className={`${
+                          hasFouledOut
+                            ? "bg-red-600"
+                            : isWarning
+                              ? "bg-yellow-500 hover:bg-opacity-90"
+                              : "bg-[#FF6B6B] hover:bg-opacity-90"
+                        } h-7 px-2 flex-1`}
+                        disabled={hasFouledOut || isGameFinished}
+                      >
+                        FALTA ({player.fouls})
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-1 text-sm px-2 py-1 bg-gray-50 rounded">
+                      <div>
+                        <span className="font-semibold">PTS:</span> {player.points}
+                      </div>
+                      <div>
+                        <span className="font-semibold">REB:</span> {player.rebounds}
+                      </div>
+                      <div>
+                        <span className="font-semibold">AST:</span> {player.assists}
+                      </div>
+                      <div>
+                        <span className="font-semibold text-orange-600">Faltas:</span> {player.fouls}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </Card>
             </motion.div>

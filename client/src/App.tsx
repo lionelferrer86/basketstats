@@ -5,19 +5,22 @@ import { Toaster } from "@/components/ui/toaster";
 import { TeamProvider } from "@/contexts/TeamContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { NavBar } from "@/components/nav-bar";
-import { ProtectedRoute } from "@/components/protected-route";
+import { ProtectedRoute, AdminRoute } from "@/components/protected-route";
 import Games from "@/pages/games";
 import GameView from "@/pages/game-view";
 import Teams from "@/pages/teams";
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/login";
+import Home from "@/pages/home";
 
 function Router() {
   return (
     <div>
       <Switch>
+        {/* Página de login accesible para todos */}
         <Route path="/login" component={Login} />
         
+        {/* Página principal - Listado de partidos (público, pero con funcionalidad limitada) */}
         <Route path="/">
           {() => (
             <ProtectedRoute>
@@ -27,6 +30,7 @@ function Router() {
           )}
         </Route>
         
+        {/* Detalle de partido - público, pero con funcionalidad limitada */}
         <Route path="/games/:id">
           {(params) => (
             <ProtectedRoute>
@@ -36,15 +40,17 @@ function Router() {
           )}
         </Route>
         
+        {/* Administración de equipos - solo para usuarios autenticados */}
         <Route path="/teams">
           {() => (
-            <ProtectedRoute>
+            <AdminRoute>
               <NavBar />
               <Teams />
-            </ProtectedRoute>
+            </AdminRoute>
           )}
         </Route>
         
+        {/* Páginas no encontradas */}
         <Route>
           {() => (
             <ProtectedRoute>

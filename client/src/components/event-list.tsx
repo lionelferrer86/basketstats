@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import type { GameEvent, Game } from "@shared/schema";
 import { useTeamNames } from "@/contexts/TeamContext";
+import { useAuth, UserRole } from "@/contexts/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { useParams } from "wouter";
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +15,9 @@ import { useToast } from "@/hooks/use-toast";
 
 export function EventList() {
   const { id: gameId } = useParams();
+  const { userRole } = useAuth(); // Obtener el rol del usuario
+  const isAdmin = userRole === UserRole.ADMIN; // Verificar si el usuario es administrador
+  
   const { data: events = [] } = useQuery<GameEvent[]>({
     queryKey: [`/api/games/${gameId}/events`],
     enabled: !!gameId
@@ -204,7 +208,8 @@ export function EventList() {
                 <div className="text-xs text-gray-500 whitespace-nowrap">
                   {format(new Date(event.timestamp), "HH:mm:ss", { locale: es })}
                 </div>
-                {isDeleteAllowed(index, event) && (
+                {/* Mostrar el botón de eliminar solo si el usuario es administrador y el evento es eliminable */}
+                {isAdmin && isDeleteAllowed(index, event) && (
                   <Button 
                     variant="ghost" 
                     size="icon" 

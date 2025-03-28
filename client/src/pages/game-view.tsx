@@ -7,6 +7,7 @@ import { TeamStatsDialog } from "@/components/team-stats-dialog";
 import { EventList } from "@/components/event-list";
 import { Scoreboard } from "@/components/scoreboard";
 import { useTeamNames } from "@/contexts/TeamContext";
+import { useAuth, UserRole } from "@/contexts/AuthContext";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Flag, BarChart2, Timer, BookOpen } from "lucide-react";
@@ -21,6 +22,7 @@ export default function GameView() {
   const [showTeamStats, setShowTeamStats] = useState(false);
   const { setTeamNames, setSelectedTeams } = useTeamNames();
   const { toast } = useToast();
+  const { userRole } = useAuth(); // Obtener el rol del usuario
   const [showChronicle, setShowChronicle] = useState(false);
   const [chronicle, setChronicle] = useState("");
   const wsRef = useRef<WebSocket | null>(null);
@@ -31,6 +33,9 @@ export default function GameView() {
   
   // Estado para guardar errores del servidor al cargar el juego
   const [gameLoadError, setGameLoadError] = useState<string | null>(null);
+  
+  // Verificar si el usuario tiene permisos de administrador
+  const isAdmin = userRole === UserRole.ADMIN;
 
   // Get current game
   const { data: currentGame, isLoading: isLoadingGame, error } = useQuery<Game>({
@@ -383,7 +388,8 @@ export default function GameView() {
               setShowStats={setShowTeamStats}
             />
             <div className="flex flex-col gap-2">
-              {!isGameFinished ? (
+              {/* Mostrar botones de control del partido solo para administradores */}
+              {isAdmin && !isGameFinished ? (
                 <>
                   <Button 
                     onClick={() => setShowFinishQuarterConfirm(true)}
@@ -400,7 +406,7 @@ export default function GameView() {
                     Finalizar Partido
                   </Button>
                 </>
-              ) : (
+              ) : isGameFinished ? (
                 <Button
                   onClick={() => getChronicle.mutate()}
                   className="ml-4 bg-[#17408B] hover:bg-opacity-90"
@@ -409,7 +415,7 @@ export default function GameView() {
                   <BookOpen className="h-4 w-4 mr-2" />
                   {getChronicle.isPending ? "Generando..." : "Leer Crónica"}
                 </Button>
-              )}
+              ) : null}
               <Button onClick={() => setShowTeamStats(true)} className="ml-4">
                 <BarChart2 className="h-4 w-4 mr-2" />
                 Ver Estadísticas por Equipo
@@ -419,7 +425,8 @@ export default function GameView() {
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="space-y-4">
-              <VoiceControl />
+              {/* Mostrar el control de voz solo para administradores */}
+              {isAdmin && <VoiceControl />}
               <EventList />
             </div>
 
