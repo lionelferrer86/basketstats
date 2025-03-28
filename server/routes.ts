@@ -36,8 +36,9 @@ async function interpretVoiceCommand(command: string, teamNames: { home: string;
     console.log("Equipo preseleccionado:", preselectedTeam || "ninguno");
 
     const teamContext = preselectedTeam 
-      ? `El equipo ya está preseleccionado como "${preselectedTeam}" (${preselectedTeam === 'home' ? teamNames.home : teamNames.away}).
-         DEBES usar exactamente team: "${preselectedTeam}" en tu respuesta, independientemente de lo que diga el comando.` 
+      ? `IMPORTANTE: El equipo ya está preseleccionado como "${preselectedTeam}" (${preselectedTeam === 'home' ? teamNames.home : teamNames.away}).
+         No importa lo que diga el comando, SIEMPRE debes usar exactamente team: "${preselectedTeam}" en tu respuesta JSON.
+         Nunca cambies este valor, siempre debe ser "${preselectedTeam}" para este comando específico.` 
       : `Si no se menciona el equipo, asume "home".`;
 
     const response = await openai.chat.completions.create({
@@ -359,7 +360,8 @@ export function registerRoutes(app: Express): Server {
       console.log("ID del juego:", gameId);
       console.log("Equipo preseleccionado:", preselectedTeam || "ninguno");
 
-      const interpretation = await interpretVoiceCommand(command, teamNames, preselectedTeam);
+      // Intentar interpretar el comando
+      let interpretation = await interpretVoiceCommand(command, teamNames, preselectedTeam);
       console.log("Interpretación del comando:", interpretation);
 
       if (!interpretation) {
@@ -367,6 +369,12 @@ export function registerRoutes(app: Express): Server {
           message: "No se pudo interpretar el comando. Por favor intenta de otra manera."
         });
         return;
+      }
+      
+      // Forzar el equipo preseleccionado si existe (protección adicional contra errores de OpenAI)
+      if (preselectedTeam && interpretation.team !== preselectedTeam) {
+        console.log(`Corrigiendo equipo en interpretación: se recibió "${interpretation.team}" pero se forzará "${preselectedTeam}"`);
+        interpretation.team = preselectedTeam;
       }
 
       // Convertir playerId a número en caso de que venga como string

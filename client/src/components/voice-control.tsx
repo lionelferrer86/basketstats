@@ -154,7 +154,14 @@ export function VoiceControl() {
         throw new Error("La orden es demasiado corta, por favor intenta de nuevo");
       }
 
-      // Si hay un equipo activo seleccionado, enviar esa información
+      // Comprobar que tenemos un equipo activo seleccionado
+      if (!activeTeam) {
+        throw new Error("No hay un equipo seleccionado. Por favor, selecciona un equipo e intenta de nuevo.");
+      }
+
+      console.log(`Enviando comando con equipo preseleccionado: ${activeTeam} (${activeTeam === 'home' ? teamNames.home : teamNames.away})`);
+      
+      // Enviar la información con el equipo preseleccionado
       const interpretResponse = await fetch("/api/interpret-command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
