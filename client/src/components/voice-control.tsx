@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from "react";
 import { Card } from "@/components/ui/card";
-import { Mic, MicOff } from "lucide-react";
+import { Mic, MicOff, HelpCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useTeamNames } from "@/contexts/TeamContext";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Game, Player } from "@shared/schema";
 
 // Extender la interfaz Window para poder utilizar una propiedad global temporal
@@ -19,6 +20,7 @@ export function VoiceControl() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [activeTeam, setActiveTeam] = useState<'home' | 'away' | null>(null);
+  const [showHelpModal, setShowHelpModal] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioBufferRef = useRef<Blob[]>([]);
   const recordingTimeoutRef = useRef<NodeJS.Timeout>();
@@ -472,102 +474,148 @@ export function VoiceControl() {
   };
 
   return (
-    <Card className="h-auto">
-      <div className="p-3 border-b">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">Control de Voz</h2>
-          {isRecording && (
-            <button
-              onClick={() => stopRecording()}
-              className="p-2 rounded-full bg-gray-600 text-white hover:opacity-90"
-              disabled={!activeGame || isProcessing}
-            >
-              <MicOff className="h-5 w-5" />
-            </button>
+    <div>
+      {/* Modal de ayuda */}
+      <Dialog open={showHelpModal} onOpenChange={setShowHelpModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center">
+              <Mic className="h-4 w-4 mr-2 text-[#C9082A]" />
+              Ayuda del Control de Voz
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <h4 className="font-medium">Cómo usar el control de voz:</h4>
+            <ol className="list-decimal pl-5 space-y-2">
+              <li>Haz clic en el botón <strong>"Registrar evento"</strong> debajo de los puntos del equipo correspondiente.</li>
+              <li>El botón cambiará a <strong>"Detener grabación"</strong> mientras estés grabando.</li>
+              <li>Di tu comando de voz claramente (tienes 5 segundos).</li>
+              <li>La grabación se detendrá automáticamente o puedes hacer clic nuevamente en el botón para detenerla antes.</li>
+            </ol>
+            
+            <h4 className="font-medium mt-4">Ejemplos de comandos:</h4>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>"Triple para el 21"</li>
+              <li>"Falta del 10"</li>
+              <li>"Rebote para el 15"</li>
+              <li>"Canasta del 23"</li>
+              <li>"Asistencia del 5"</li>
+            </ul>
+            
+            <p className="text-xs italic mt-3">No necesitas mencionar el nombre del equipo ya que el sistema lo infiere del botón que seleccionaste.</p>
+          </div>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Tarjeta principal */}
+      <Card className="h-auto">
+        <div className="p-3 border-b">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center">
+              <Mic className="h-5 w-5 mr-2 text-[#C9082A]" />
+              <h2 className="text-lg font-bold">Control de Voz</h2>
+            </div>
+            <div className="flex items-center gap-2">
+              {isRecording && (
+                <button
+                  onClick={() => stopRecording()}
+                  className="p-2 rounded-full bg-gray-600 text-white hover:opacity-90"
+                  disabled={!activeGame || isProcessing}
+                >
+                  <MicOff className="h-5 w-5" />
+                </button>
+              )}
+              <button 
+                onClick={() => setShowHelpModal(true)}
+                className="p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition-colors"
+              >
+                <HelpCircle className="h-5 w-5 text-gray-500" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-3 text-sm text-gray-500">
+          {!currentGame ? (
+            "Selecciona un juego para usar el control de voz"
+          ) : isGameFinished && !activeGame ? (
+            "El partido ha finalizado, no se pueden registrar más eventos. Puedes iniciar uno nuevo entre estos equipos desde la página de partidos."
+          ) : !activeGame ? (
+            "El juego requiere ser activado. Ve a la página de partidos y cambia su estado a 'En progreso'."
+          ) : isRecording ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span>
+                  <Mic className="h-4 w-4 inline-block mr-1 text-[#C9082A]" />
+                  Grabando para equipo: <strong>{activeTeam === 'home' ? teamNames.home : teamNames.away}</strong>
+                  {isProcessing ? " (procesando...)" : ""}
+                </span>
+                {isProcessing && <div className="animate-spin h-4 w-4 border-2 border-[#C9082A] border-t-transparent rounded-full" />}
+              </div>
+              
+              {/* Barra de progreso de 5 segundos */}
+              <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-[#C9082A] to-[#17408B] animate-progress"
+                  style={{
+                    animationDuration: '5s',
+                    animationIterationCount: '1',
+                    animationFillMode: 'forwards'
+                  }}
+                />
+              </div>
+              
+              {/* Comandos disponibles */}
+              <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-200 mt-2">
+                <p className="font-medium text-sm mb-2">Comandos disponibles:</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex items-center text-sm text-gray-700">
+                    <span className="inline-block w-2 h-2 bg-green-500 rounded-full mr-2"></span>
+                    "Triple para el 10"
+                  </div>
+                  <div className="flex items-center text-sm text-gray-700">
+                    <span className="inline-block w-2 h-2 bg-blue-500 rounded-full mr-2"></span>
+                    "Rebote para el 21"
+                  </div>
+                  <div className="flex items-center text-sm text-gray-700">
+                    <span className="inline-block w-2 h-2 bg-orange-500 rounded-full mr-2"></span>
+                    "Canasta del 15"
+                  </div>
+                  <div className="flex items-center text-sm text-gray-700">
+                    <span className="inline-block w-2 h-2 bg-red-500 rounded-full mr-2"></span>
+                    "Falta del 22"
+                  </div>
+                </div>
+                <p className="text-xs mt-3 text-gray-500 border-t border-gray-200 pt-2">
+                  El sistema asignará la acción al equipo 
+                  <span className={`${activeTeam === 'home' ? 'text-[#C9082A]' : 'text-[#17408B]'} font-medium`}> {activeTeam === 'home' ? teamNames.home : teamNames.away}</span>
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="font-medium">
+                  <span className="inline-block w-2 h-2 bg-green-500 rounded-full mr-2"></span>
+                  Estado: listo para grabar
+                </p>
+                <button
+                  onClick={() => setShowHelpModal(true)}
+                  className="text-sm text-blue-600 hover:underline"
+                >
+                  ¿Cómo funciona?
+                </button>
+              </div>
+              
+              <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-200">
+                <p className="text-sm text-gray-700">
+                  Haz clic en el botón <strong>"Registrar evento"</strong> debajo de los puntos del equipo correspondiente y di tu comando claramente.
+                </p>
+              </div>
+            </div>
           )}
         </div>
-      </div>
-
-      <div className="p-3 text-sm text-gray-500">
-        {!currentGame ? (
-          "Selecciona un juego para usar el control de voz"
-        ) : isGameFinished && !activeGame ? (
-          "El partido ha finalizado, no se pueden registrar más eventos. Puedes iniciar uno nuevo entre estos equipos desde la página de partidos."
-        ) : !activeGame ? (
-          "El juego requiere ser activado. Ve a la página de partidos y cambia su estado a 'En progreso'."
-        ) : isRecording ? (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span>
-                Grabando para equipo: <strong>{activeTeam === 'home' ? teamNames.home : teamNames.away}</strong>
-                {isProcessing ? " (procesando...)" : ""}
-              </span>
-              {isProcessing && <div className="animate-spin h-4 w-4 border-2 border-[#C9082A] border-t-transparent rounded-full" />}
-            </div>
-            <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
-              <div
-                className={`h-full ${activeTeam === 'home' ? 'bg-[#C9082A]' : 'bg-[#17408B]'} animate-progress`}
-                style={{
-                  width: '0%'
-                }}
-              />
-            </div>
-            <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-200 mt-2">
-              <p className="font-medium text-sm mb-2">Comandos disponibles:</p>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="flex items-center text-sm text-gray-700">
-                  <span className="inline-block w-2 h-2 bg-green-500 rounded-full mr-2"></span>
-                  "Triple para el 10"
-                </div>
-                <div className="flex items-center text-sm text-gray-700">
-                  <span className="inline-block w-2 h-2 bg-blue-500 rounded-full mr-2"></span>
-                  "Rebote para el 21"
-                </div>
-                <div className="flex items-center text-sm text-gray-700">
-                  <span className="inline-block w-2 h-2 bg-orange-500 rounded-full mr-2"></span>
-                  "Canasta del 15"
-                </div>
-                <div className="flex items-center text-sm text-gray-700">
-                  <span className="inline-block w-2 h-2 bg-red-500 rounded-full mr-2"></span>
-                  "Falta del 22"
-                </div>
-              </div>
-              <p className="text-xs mt-3 text-gray-500 border-t border-gray-200 pt-2">
-                El sistema asignará la acción al equipo 
-                <span className={`${activeTeam === 'home' ? 'text-[#C9082A]' : 'text-[#17408B]'} font-medium`}> {activeTeam === 'home' ? teamNames.home : teamNames.away}</span>
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <p className="font-medium">Estado: listo para grabar</p>
-            
-            <div className="bg-gray-100 p-4 rounded-lg shadow-sm border border-gray-200">
-              <h3 className="font-bold text-sm mb-2 text-gray-700 flex items-center">
-                <Mic className="h-4 w-4 mr-1 text-[#C9082A]" />
-                Cómo usar el control de voz:
-              </h3>
-              
-              <ol className="list-decimal pl-5 space-y-2 text-sm">
-                <li>Haz clic en el botón <strong>"Registrar evento"</strong> debajo de los puntos del equipo correspondiente.</li>
-                <li>El botón cambiará a <strong>"Detener grabación"</strong> mientras estés grabando.</li>
-                <li>Di tu comando de voz claramente (tienes 5 segundos).</li>
-                <li>La grabación se detendrá automáticamente o puedes hacer clic nuevamente en el botón para detenerla antes.</li>
-              </ol>
-              
-              <div className="mt-3 text-xs text-gray-600 border-t border-gray-200 pt-2">
-                <p>Ejemplos de comandos:</p>
-                <ul className="list-disc pl-4 mt-1 space-y-1">
-                  <li>"Triple para el 21"</li>
-                  <li>"Falta del 10"</li>
-                  <li>"Rebote para el 15"</li>
-                </ul>
-                <p className="mt-2 italic">No necesitas mencionar el nombre del equipo ya que el sistema lo infiere del botón que seleccionaste.</p>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </Card>
+      </Card>
+    </div>
   );
 }
