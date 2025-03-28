@@ -81,9 +81,9 @@ export function Scoreboard({
       <Card className="p-8 bg-white shadow-lg w-full">
         <div className="flex justify-between items-start">
           <div className="flex flex-col md:flex-row justify-between items-center flex-1">
-            {/* Local Team */}
-            <div className="text-center flex-1 w-full mb-8 md:mb-0">
-              <div className="flex items-center justify-center gap-2">
+            {/* Local Team - En dispositivos móviles: nombres y puntuación a la izquierda, botones a la derecha */}
+            <div className="w-full mb-6 md:mb-0 md:text-center md:flex-1">
+              <div className="flex flex-row items-center md:justify-center gap-2">
                 <h2 className="text-3xl font-bold text-[#C9082A] mb-2">{teamNames.home}</h2>
                 {homeInBonus && (
                   <div className="relative">
@@ -98,52 +98,59 @@ export function Scoreboard({
                   </div>
                 )}
               </div>
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={game.homeScore}
-                  initial={{ y: -20, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: 20, opacity: 0 }}
-                  transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                  className="text-6xl font-bold"
-                >
-                  {game.homeScore}
-                </motion.div>
-              </AnimatePresence>
               
-              {/* Botón de registro para equipo local */}
-              {isAdmin && isGameActive && onStartRecording && (
-                <div className="mt-4 flex justify-center">
-                  <Button
-                    onClick={() => handleRecordButtonClick('home')}
-                    className={`p-2 rounded flex items-center justify-center gap-2 text-white ${isHomeRecording ? 'animate-pulse' : ''}`}
-                    style={{ 
-                      backgroundColor: isHomeRecording ? "#ff5252" : "#C9082A",
-                      boxShadow: isHomeRecording ? "0 0 15px rgba(201, 8, 42, 0.7)" : "none"
-                    }}
+              <div className="flex flex-row items-center justify-between md:justify-center md:flex-col">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={game.homeScore}
+                    initial={{ y: -20, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: 20, opacity: 0 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                    className="text-6xl font-bold"
                   >
-                    {isHomeRecording ? (
-                      <>
-                        <MicOff className="h-5 w-5 animate-bounce" />
-                        <span>Detener grabación</span>
-                      </>
-                    ) : (
-                      <>
-                        <Mic className="h-5 w-5" />
-                        <span>Registrar evento</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              )}
+                    {game.homeScore}
+                  </motion.div>
+                </AnimatePresence>
+                
+                {/* Botón de registro para equipo local - A la derecha en móvil */}
+                {isAdmin && isGameActive && onStartRecording && (
+                  <div className="md:mt-4 md:flex md:justify-center">
+                    <Button
+                      onClick={() => handleRecordButtonClick('home')}
+                      className={`p-2 ml-4 md:ml-0 rounded flex items-center justify-center gap-2 text-white ${isHomeRecording ? 'animate-pulse' : ''}`}
+                      style={{ 
+                        backgroundColor: isHomeRecording ? "#ff5252" : "#C9082A",
+                        boxShadow: isHomeRecording ? "0 0 15px rgba(201, 8, 42, 0.7)" : "none"
+                      }}
+                    >
+                      {isHomeRecording ? (
+                        <>
+                          <MicOff className="h-5 w-5 animate-bounce" />
+                          <span className="hidden md:inline">Detener grabación</span>
+                          <span className="md:hidden">Detener</span>
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="h-5 w-5" />
+                          <span className="hidden md:inline">Registrar evento</span>
+                          <span className="md:hidden">Registrar</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="text-2xl font-bold px-8 hidden md:block">VS</div>
-            <div className="text-2xl font-bold py-4 block md:hidden">VS</div>
+            
+            {/* Línea divisoria horizontal en móvil */}
+            <div className="w-full h-px bg-gray-300 my-4 md:hidden"></div>
 
-            {/* Away Team */}
-            <div className="text-center flex-1 w-full">
-              <div className="flex items-center justify-center gap-2">
+            {/* Away Team - En dispositivos móviles: nombres y puntuación a la izquierda, botones a la derecha */}
+            <div className="w-full md:text-center md:flex-1">
+              <div className="flex flex-row items-center md:justify-center gap-2">
                 <h2 className="text-3xl font-bold text-[#17408B] mb-2">{teamNames.away}</h2>
                 {awayInBonus && (
                   <div className="relative">
@@ -158,44 +165,49 @@ export function Scoreboard({
                   </div>
                 )}
               </div>
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={game.awayScore}
-                  initial={{ y: -20, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: 20, opacity: 0 }}
-                  transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                  className="text-6xl font-bold"
-                >
-                  {game.awayScore}
-                </motion.div>
-              </AnimatePresence>
               
-              {/* Botón de registro para equipo visitante */}
-              {isAdmin && isGameActive && onStartRecording && (
-                <div className="mt-4 flex justify-center">
-                  <Button
-                    onClick={() => handleRecordButtonClick('away')}
-                    className={`p-2 rounded flex items-center justify-center gap-2 text-white ${isAwayRecording ? 'animate-pulse' : ''}`}
-                    style={{ 
-                      backgroundColor: isAwayRecording ? "#3965c3" : "#17408B",
-                      boxShadow: isAwayRecording ? "0 0 15px rgba(23, 64, 139, 0.7)" : "none"
-                    }}
+              <div className="flex flex-row items-center justify-between md:justify-center md:flex-col">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={game.awayScore}
+                    initial={{ y: -20, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: 20, opacity: 0 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                    className="text-6xl font-bold"
                   >
-                    {isAwayRecording ? (
-                      <>
-                        <MicOff className="h-5 w-5 animate-bounce" />
-                        <span>Detener grabación</span>
-                      </>
-                    ) : (
-                      <>
-                        <Mic className="h-5 w-5" />
-                        <span>Registrar evento</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              )}
+                    {game.awayScore}
+                  </motion.div>
+                </AnimatePresence>
+                
+                {/* Botón de registro para equipo visitante - A la derecha en móvil */}
+                {isAdmin && isGameActive && onStartRecording && (
+                  <div className="md:mt-4 md:flex md:justify-center">
+                    <Button
+                      onClick={() => handleRecordButtonClick('away')}
+                      className={`p-2 ml-4 md:ml-0 rounded flex items-center justify-center gap-2 text-white ${isAwayRecording ? 'animate-pulse' : ''}`}
+                      style={{ 
+                        backgroundColor: isAwayRecording ? "#3965c3" : "#17408B",
+                        boxShadow: isAwayRecording ? "0 0 15px rgba(23, 64, 139, 0.7)" : "none"
+                      }}
+                    >
+                      {isAwayRecording ? (
+                        <>
+                          <MicOff className="h-5 w-5 animate-bounce" />
+                          <span className="hidden md:inline">Detener grabación</span>
+                          <span className="md:hidden">Detener</span>
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="h-5 w-5" />
+                          <span className="hidden md:inline">Registrar evento</span>
+                          <span className="md:hidden">Registrar</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
