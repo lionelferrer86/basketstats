@@ -19,9 +19,13 @@ export function AddPlayerForm({ currentTeam, teamName, teamColor, onClose }: Add
 
   const addPlayer = useMutation({
     mutationFn: async (player: { name: string; number: number; team: string }) => {
+      const token = localStorage.getItem('auth_token');
       const res = await fetch("/api/players", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": token ? `Bearer ${token}` : '' 
+        },
         body: JSON.stringify(player),
       });
       if (!res.ok) {

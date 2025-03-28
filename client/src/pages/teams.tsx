@@ -78,8 +78,12 @@ function PlayerManagementDialog({ team, onClose }: PlayerManagementDialogProps) 
 
   const deletePlayer = useMutation({
     mutationFn: async (playerId: number) => {
+      const token = localStorage.getItem('auth_token');
       const res = await fetch(`/api/players/${playerId}`, {
         method: "DELETE",
+        headers: {
+          "Authorization": token ? `Bearer ${token}` : ''
+        }
       });
       if (!res.ok) {
         const error = await res.json();
@@ -185,9 +189,13 @@ export default function TeamsPage() {
 
   const createTeam = useMutation({
     mutationFn: async (team: { name: string; color: string }) => {
+      const token = localStorage.getItem('auth_token');
       const res = await fetch("/api/teams", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": token ? `Bearer ${token}` : ''
+        },
         body: JSON.stringify(team),
       });
       if (!res.ok) {
@@ -213,8 +221,12 @@ export default function TeamsPage() {
 
   const deleteTeam = useMutation({
     mutationFn: async (teamId: number) => {
+      const token = localStorage.getItem('auth_token');
       const res = await fetch(`/api/teams/${teamId}`, {
         method: "DELETE",
+        headers: {
+          "Authorization": token ? `Bearer ${token}` : ''
+        }
       });
       if (!res.ok) {
         const error = await res.json();

@@ -241,7 +241,7 @@ export function registerRoutes(app: Express): Server {
     res.json(players);
   });
 
-  app.post("/api/players", async (req, res) => {
+  app.post("/api/players", authenticateJWT, async (req, res) => {
     const result = insertPlayerSchema.safeParse(req.body);
     if (!result.success) {
       res.status(400).json({ message: "Invalid player data" });
@@ -617,7 +617,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.delete("/api/players/:id", async (req, res) => {
+  app.delete("/api/players/:id", authenticateJWT, async (req, res) => {
     const playerId = parseInt(req.params.id);
     try {
       await storage.deletePlayer(playerId);
@@ -625,6 +625,18 @@ export function registerRoutes(app: Express): Server {
     } catch (error: any) {
       res.status(500).json({
         message: error.message || "Error al eliminar el jugador"
+      });
+    }
+  });
+
+  app.delete("/api/teams/:id", authenticateJWT, async (req, res) => {
+    try {
+      const teamId = parseInt(req.params.id);
+      await storage.deleteTeam(teamId);
+      res.status(200).json({ message: "Equipo eliminado correctamente" });
+    } catch (error: any) {
+      res.status(500).json({
+        message: error.message || "Error al eliminar el equipo"
       });
     }
   });
