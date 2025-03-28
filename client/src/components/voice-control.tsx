@@ -159,9 +159,10 @@ export function VoiceControl() {
         throw new Error("No hay un equipo seleccionado. Por favor, selecciona un equipo e intenta de nuevo.");
       }
 
-      console.log(`Enviando comando con equipo preseleccionado: ${activeTeam} (${activeTeam === 'home' ? teamNames.home : teamNames.away})`);
+      // Aquí tenemos el equipo preseleccionado (HOME o AWAY) que corresponde al botón que se presionó
+      console.log(`Procesando comando para el equipo: ${activeTeam} (${activeTeam === 'home' ? teamNames.home : teamNames.away})`);
       
-      // Enviar la información con el equipo preseleccionado
+      // Enviamos el comando al API, indicando explícitamente qué equipo está preseleccionado
       const interpretResponse = await fetch("/api/interpret-command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -169,7 +170,7 @@ export function VoiceControl() {
           command: transcription.text,
           teamNames,
           gameId: activeGame?.id,
-          preselectedTeam: activeTeam // Enviamos el equipo preseleccionado
+          preselectedTeam: activeTeam // El equipo del botón presionado
         }),
       });
 
@@ -394,12 +395,14 @@ export function VoiceControl() {
                 }}
               />
             </div>
-            <p>Di comandos simplificados como:</p>
+            <p>Di comandos simplificados <strong>sin mencionar el equipo</strong>:</p>
             <ul className="list-disc pl-4">
               <li>"triple para el 10"</li>
               <li>"rebote para el 21"</li>
               <li>"canasta del 15"</li>
+              <li>"falta del 22"</li>
             </ul>
+            <p className="text-xs mt-2 italic">El sistema asignará automáticamente la acción al equipo {activeTeam === 'home' ? teamNames.home : teamNames.away}</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -427,6 +430,10 @@ export function VoiceControl() {
                 <Mic className="h-5 w-5" />
                 <span>{teamNames.away}</span>
               </button>
+            </div>
+            <div className="text-xs mt-2 italic text-gray-500 border-t pt-2">
+              <p>Al seleccionar un equipo, podrás dar comandos de voz <strong>sin necesidad de mencionar el nombre del equipo</strong>.</p>
+              <p className="mt-1">Por ejemplo: "Triple para el 21", "Falta del 10", etc.</p>
             </div>
           </div>
         )}

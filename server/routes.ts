@@ -35,10 +35,15 @@ async function interpretVoiceCommand(command: string, teamNames: { home: string;
     console.log("Nombres de equipos:", teamNames);
     console.log("Equipo preseleccionado:", preselectedTeam || "ninguno");
 
+    // Si hay un equipo preseleccionado, usamos un sistema simplificado que solo busca:
+    // 1. Qué acción se está realizando (tiro libre, triple, etc)
+    // 2. El número del jugador
+    // Y asigna automáticamente el equipo preseleccionado
     const teamContext = preselectedTeam 
-      ? `IMPORTANTE: El equipo ya está preseleccionado como "${preselectedTeam}" (${preselectedTeam === 'home' ? teamNames.home : teamNames.away}).
-         No importa lo que diga el comando, SIEMPRE debes usar exactamente team: "${preselectedTeam}" en tu respuesta JSON.
-         Nunca cambies este valor, siempre debe ser "${preselectedTeam}" para este comando específico.` 
+      ? `IMPORTANTE: Ignora CUALQUIER mención de equipos en el comando.
+         El comando proviene de una interfaz donde el usuario ya seleccionó previamente el equipo "${preselectedTeam}" (${preselectedTeam === 'home' ? teamNames.home : teamNames.away}).
+         SIEMPRE debes usar team: "${preselectedTeam}" en tu respuesta JSON sin importar lo que diga el comando.
+         Tu tarea es ÚNICAMENTE identificar la acción (tiro, rebote, etc.) y el número del jugador.` 
       : `Si no se menciona el equipo, asume "home".`;
 
     const response = await openai.chat.completions.create({
