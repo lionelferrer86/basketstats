@@ -39,12 +39,18 @@ async function interpretVoiceCommand(command: string, teamNames: { home: string;
     // 1. Qué acción se está realizando (tiro libre, triple, etc)
     // 2. El número del jugador
     // Y asigna automáticamente el equipo preseleccionado
-    const teamContext = preselectedTeam 
-      ? `IMPORTANTE: Ignora CUALQUIER mención de equipos en el comando.
-         El comando proviene de una interfaz donde el usuario ya seleccionó previamente el equipo "${preselectedTeam}" (${preselectedTeam === 'home' ? teamNames.home : teamNames.away}).
-         SIEMPRE debes usar team: "${preselectedTeam}" en tu respuesta JSON sin importar lo que diga el comando.
-         Tu tarea es ÚNICAMENTE identificar la acción (tiro, rebote, etc.) y el número del jugador.` 
-      : `Si no se menciona el equipo, asume "home".`;
+    // En este escenario, el equipo NUNCA debe provenir del comando
+    let teamContext;
+    
+    if (preselectedTeam) {
+      teamContext = `INSTRUCCIÓN CRÍTICA: IGNORA COMPLETAMENTE cualquier mención de equipo en el comando del usuario.
+         El usuario ha seleccionado explícitamente el equipo "${preselectedTeam}" (${preselectedTeam === 'home' ? teamNames.home : teamNames.away}) antes de hablar.
+         DEBES fijar team: "${preselectedTeam}" en tu respuesta JSON sin excepciones.
+         La única tarea es identificar: 1) la acción (triple, rebote, etc.) y 2) el número del jugador.
+         NUNCA uses información del comando para determinar el equipo.`;
+    } else {
+      teamContext = `Si no se menciona el equipo, asume "home".`;
+    }
 
     const response = await openai.chat.completions.create({
       model: "gpt-3.5-turbo-0125",
@@ -360,13 +366,23 @@ export function registerRoutes(app: Express): Server {
     }
 
     try {
+      console.log("=======================================");
+      console.log("NUEVA SOLICITUD DE INTERPRETACIÓN DE COMANDO");
       console.log("Recibido comando para interpretar:", command);
       console.log("Nombres de equipos:", teamNames);
       console.log("ID del juego:", gameId);
       console.log("Equipo preseleccionado:", preselectedTeam || "ninguno");
 
+      // Interpretación estricta con equipo preseleccionado
+      // Verificamos que tengamos un equipo preseleccionado válido
+      let forcedTeam = null;
+      if (preselectedTeam && (preselectedTeam === 'home' || preselectedTeam === 'away')) {
+        console.log(`Usando equipo preseleccionado: ${preselectedTeam} (${preselectedTeam === 'home' ? teamNames.home : teamNames.away})`);
+        forcedTeam = preselectedTeam;
+      }
+
       // Intentar interpretar el comando
-      let interpretation = await interpretVoiceCommand(command, teamNames, preselectedTeam);
+      let interpretation = await interpretVoiceCommand(command, teamNames, forcedTeam);
       console.log("Interpretación del comando:", interpretation);
 
       if (!interpretation) {
@@ -376,10 +392,15 @@ export function registerRoutes(app: Express): Server {
         return;
       }
       
-      // Forzar el equipo preseleccionado si existe (protección adicional contra errores de OpenAI)
-      if (preselectedTeam && interpretation.team !== preselectedTeam) {
-        console.log(`Corrigiendo equipo en interpretación: se recibió "${interpretation.team}" pero se forzará "${preselectedTeam}"`);
-        interpretation.team = preselectedTeam;
+      // Forzar SIEMPRE el equipo preseleccionado si existe
+      // Esta es una protección adicional en caso de que OpenAI ignore nuestras instrucciones
+      if (forcedTeam) {
+        if (interpretation.team !== forcedTeam) {
+          console.log(`CORRECCIÓN CRÍTICA: OpenAI devolvió equipo "${interpretation.team}" a pesar de instrucciones. Forzando a "${forcedTeam}"`);
+          interpretation.team = forcedTeam;
+        } else {
+          console.log(`Verificación: OpenAI respetó el equipo preseleccionado: ${forcedTeam}`);
+        }
       }
 
       // Convertir playerId a número en caso de que venga como string

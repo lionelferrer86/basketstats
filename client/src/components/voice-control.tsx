@@ -115,12 +115,27 @@ export function VoiceControl() {
     }
   });
 
+  // Agregamos una variable de clase para almacenar el último equipo seleccionado
+  // Esto nos asegura que incluso si el estado de React cambia, mantendremos el valor correcto
+  let lastSelectedTeam: 'home' | 'away' | null = null;
+  
+  // Esto lo llamamos cuando se hace click en un botón de equipo
+  const setLastSelectedTeam = (team: 'home' | 'away') => {
+    lastSelectedTeam = team;
+    console.log(`Equipo seleccionado manualmente actualizado a: ${team}`);
+  };
+  
   const processAudioBuffer = async () => {
     if (audioBufferRef.current.length === 0) return;
 
-    // Capturar el valor actual de activeTeam para usarlo durante toda esta operación
-    const currentActiveTeam = activeTeam;
-    console.log(`Capturando equipo activo al procesar audio: ${currentActiveTeam}`);
+    // FUNDAMENTAL: Usamos el equipo guardado en nuestra variable local, 
+    // pero si no existe, usamos el estado de React como respaldo
+    const teamToUse = lastSelectedTeam || activeTeam;
+    
+    console.log(`----- PROCESAMIENTO DE AUDIO -----`);
+    console.log(`Equipo seleccionado (variable local): ${lastSelectedTeam}`);
+    console.log(`Equipo activo (estado React): ${activeTeam}`);
+    console.log(`EQUIPO QUE SE USARÁ PARA PROCESAR: ${teamToUse}`);
 
     try {
       setIsProcessing(true);
@@ -158,14 +173,13 @@ export function VoiceControl() {
         throw new Error("La orden es demasiado corta, por favor intenta de nuevo");
       }
 
-      // Comprobar que teníamos un equipo activo seleccionado al comenzar
-      if (!currentActiveTeam) {
-        throw new Error("No hay un equipo seleccionado. Por favor, selecciona un equipo e intenta de nuevo.");
+      // Verificar que tenemos un equipo válido para usar
+      if (!teamToUse) {
+        throw new Error("No se pudo determinar el equipo activo. Por favor, selecciona un equipo e intenta de nuevo.");
       }
 
-      // Usamos el equipo capturado al inicio del procesamiento en lugar del valor actual de activeTeam
-      // que podría haber cambiado si el usuario pulsó otro botón mientras se procesaba el audio
-      console.log(`Procesando comando para el equipo capturado: ${currentActiveTeam} (${currentActiveTeam === 'home' ? teamNames.home : teamNames.away})`);
+      // Usamos el equipo capturado en nuestra variable local o el estado en su defecto
+      console.log(`Procesando comando para el equipo: ${teamToUse} (${teamToUse === 'home' ? teamNames.home : teamNames.away})`);
       
       // Enviamos el comando al API, usando el equipo capturado inicialmente
       const interpretResponse = await fetch("/api/interpret-command", {
@@ -175,7 +189,7 @@ export function VoiceControl() {
           command: transcription.text,
           teamNames,
           gameId: activeGame?.id,
-          preselectedTeam: currentActiveTeam // El equipo capturado al inicio del procesamiento
+          preselectedTeam: teamToUse // El equipo seleccionado manualmente
         }),
       });
 
@@ -315,7 +329,8 @@ export function VoiceControl() {
     }
   };
 
-  const toggleRecording = async (team?: 'home' | 'away') => {
+  const toggleRecording = async (selectedTeam?: 'home' | 'away') => {
+    // Verificar si hay un juego activo
     if (!activeGame) {
       toast({
         title: "No hay un juego activo",
@@ -331,18 +346,29 @@ export function VoiceControl() {
       return;
     }
     
-    // Establece el equipo activo siempre que se proporciona
-    if (team) {
-      // Actualizar el estado inmediatamente
-      setActiveTeam(team);
-      // Iniciar la grabación DESPUÉS de establecer el equipo activo
-      // Usamos un timeout más largo para asegurar que React ha actualizado el estado correctamente
+    // LÓGICA FUNDAMENTAL: 
+    // Siempre que se presiona un botón de equipo específico, usamos ESE equipo explícitamente
+    if (selectedTeam) {
+      console.log(`=== USUARIO SELECCIONÓ EXPLÍCITAMENTE EL EQUIPO: ${selectedTeam} ===`);
+      
+      // 1. Actualizar el estado de forma síncrona
+      setActiveTeam(selectedTeam);
+      
+      // 2. IMPORTANTE: Guardar el equipo seleccionado en nuestra variable local
+      // para asegurar que no se pierda durante el procesamiento
+      setLastSelectedTeam(selectedTeam);
+      
+      // 3. Usar directamente el valor seleccionado en lugar de confiar en el estado de React
+      const teamToUse = selectedTeam;
+      console.log(`Iniciando grabación para equipo (método directo): ${teamToUse}`);
+      
+      // 3. Pequeña pausa para que la UI se actualice, pero usando el valor seleccionado directamente
       setTimeout(() => {
-        console.log(`Iniciando grabación para el equipo: ${team}`);
+        console.log(`Comprobando estado antes de grabación: activeTeam=${activeTeam}, selección explícita=${teamToUse}`);
         startRecording();
-      }, 300); // Tiempo suficiente para que el estado se actualice correctamente
+      }, 300);
     } else {
-      // Verificar que tenemos un equipo seleccionado
+      // Si no se proporciona un equipo, verificar que tengamos uno activo
       if (!activeTeam) {
         toast({
           title: "No hay un equipo seleccionado",
