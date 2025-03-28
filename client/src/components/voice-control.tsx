@@ -118,6 +118,10 @@ export function VoiceControl() {
   const processAudioBuffer = async () => {
     if (audioBufferRef.current.length === 0) return;
 
+    // Capturar el valor actual de activeTeam para usarlo durante toda esta operación
+    const currentActiveTeam = activeTeam;
+    console.log(`Capturando equipo activo al procesar audio: ${currentActiveTeam}`);
+
     try {
       setIsProcessing(true);
       const audioBlob = new Blob(audioBufferRef.current, {
@@ -154,15 +158,16 @@ export function VoiceControl() {
         throw new Error("La orden es demasiado corta, por favor intenta de nuevo");
       }
 
-      // Comprobar que tenemos un equipo activo seleccionado
-      if (!activeTeam) {
+      // Comprobar que teníamos un equipo activo seleccionado al comenzar
+      if (!currentActiveTeam) {
         throw new Error("No hay un equipo seleccionado. Por favor, selecciona un equipo e intenta de nuevo.");
       }
 
-      // Aquí tenemos el equipo preseleccionado (HOME o AWAY) que corresponde al botón que se presionó
-      console.log(`Procesando comando para el equipo: ${activeTeam} (${activeTeam === 'home' ? teamNames.home : teamNames.away})`);
+      // Usamos el equipo capturado al inicio del procesamiento en lugar del valor actual de activeTeam
+      // que podría haber cambiado si el usuario pulsó otro botón mientras se procesaba el audio
+      console.log(`Procesando comando para el equipo capturado: ${currentActiveTeam} (${currentActiveTeam === 'home' ? teamNames.home : teamNames.away})`);
       
-      // Enviamos el comando al API, indicando explícitamente qué equipo está preseleccionado
+      // Enviamos el comando al API, usando el equipo capturado inicialmente
       const interpretResponse = await fetch("/api/interpret-command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -170,7 +175,7 @@ export function VoiceControl() {
           command: transcription.text,
           teamNames,
           gameId: activeGame?.id,
-          preselectedTeam: activeTeam // El equipo del botón presionado
+          preselectedTeam: currentActiveTeam // El equipo capturado al inicio del procesamiento
         }),
       });
 
@@ -320,12 +325,31 @@ export function VoiceControl() {
       return;
     }
 
+    // Si ya estábamos grabando, detener la grabación
     if (isRecording) {
       stopRecording();
+      return;
+    }
+    
+    // Establece el equipo activo siempre que se proporciona
+    if (team) {
+      // Actualizar el estado inmediatamente
+      setActiveTeam(team);
+      // Iniciar la grabación DESPUÉS de establecer el equipo activo
+      // Usamos un timeout más largo para asegurar que React ha actualizado el estado correctamente
+      setTimeout(() => {
+        console.log(`Iniciando grabación para el equipo: ${team}`);
+        startRecording();
+      }, 300); // Tiempo suficiente para que el estado se actualice correctamente
     } else {
-      // Si se especifica un equipo, establecerlo como activo
-      if (team) {
-        setActiveTeam(team);
+      // Verificar que tenemos un equipo seleccionado
+      if (!activeTeam) {
+        toast({
+          title: "No hay un equipo seleccionado",
+          description: "Selecciona un equipo e intenta de nuevo",
+          variant: "destructive"
+        });
+        return;
       }
       await startRecording();
     }
