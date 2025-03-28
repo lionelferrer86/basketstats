@@ -177,6 +177,25 @@ const DEFAULT_PASSWORD = 'basquetlbm2024';
 // o la contraseña por defecto si no está disponible
 const JWT_SECRET = process.env.APP_PASSWORD || DEFAULT_PASSWORD;
 
+// Middleware para verificar JWT y autenticar al usuario
+const authenticateJWT = (req: any, res: any, next: any) => {
+  // Obtener el token del header de autorización
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'No autorizado' });
+  }
+
+  const token = authHeader.split(' ')[1];
+  
+  try {
+    jwt.verify(token, JWT_SECRET);
+    next();
+  } catch (error) {
+    console.log("Error verificando token JWT:", error);
+    return res.status(403).json({ message: 'Token inválido o expirado' });
+  }
+};
+
 export function registerRoutes(app: Express): Server {
   // Ruta de autenticación
   app.post("/api/auth/login", async (req, res) => {
@@ -419,7 +438,7 @@ export function registerRoutes(app: Express): Server {
     res.json(teams);
   });
 
-  app.post("/api/teams", async (req, res) => {
+  app.post("/api/teams", authenticateJWT, async (req, res) => {
     const result = insertTeamSchema.safeParse(req.body);
     if (!result.success) {
       res.status(400).json({ message: "Invalid team data" });
@@ -486,7 +505,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/games", async (req, res) => {
+  app.post("/api/games", authenticateJWT, async (req, res) => {
     const result = insertGameSchema.safeParse(req.body);
     if (!result.success) {
       res.status(400).json({ message: "Invalid game data" });
@@ -569,7 +588,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.delete("/api/games/:id", async (req, res) => {
+  app.delete("/api/games/:id", authenticateJWT, async (req, res) => {
     try {
       const gameId = parseInt(req.params.id);
       await storage.deleteGame(gameId);

@@ -18,10 +18,13 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
+import { useAuth, UserRole } from "@/contexts/AuthContext";
 
 export default function GamesPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const { userRole } = useAuth(); // Obtener el rol del usuario
+  const isAdmin = userRole === UserRole.ADMIN; // Verificar si el usuario es administrador
   const [deleteGameId, setDeleteGameId] = useState<number | null>(null);
 
   const { data: teams = [] } = useQuery<Team[]>({
@@ -98,9 +101,12 @@ export default function GamesPage() {
       <div className="container mx-auto px-4 py-8">
         <h1 className="text-2xl font-bold mb-6">Partidos</h1>
 
-        <div className="mb-8">
-          <CreateGameForm />
-        </div>
+        {/* Mostrar el formulario de creación de partidos solo a administradores */}
+        {isAdmin && (
+          <div className="mb-8">
+            <CreateGameForm />
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {games.map((game) => (
@@ -132,13 +138,16 @@ export default function GamesPage() {
                   <Eye className="w-4 h-4 mr-2" />
                   Ver Partido
                 </Button>
-                <Button
-                  onClick={() => setDeleteGameId(game.id)}
-                  variant="outline"
-                  className="hover:bg-red-100 hover:text-red-600"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
+                {/* Mostrar el botón de eliminar solo a administradores */}
+                {isAdmin && (
+                  <Button
+                    onClick={() => setDeleteGameId(game.id)}
+                    variant="outline"
+                    className="hover:bg-red-100 hover:text-red-600"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                )}
               </div>
             </Card>
           ))}
