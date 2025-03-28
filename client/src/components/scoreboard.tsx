@@ -80,9 +80,9 @@ export function Scoreboard({
     <>
       <Card className="p-8 bg-white shadow-lg w-full">
         <div className="flex justify-between items-start">
-          <div className="flex justify-between items-center flex-1">
+          <div className="flex flex-col md:flex-row justify-between items-center flex-1">
             {/* Local Team */}
-            <div className="text-center flex-1">
+            <div className="text-center flex-1 w-full mb-8 md:mb-0">
               <div className="flex items-center justify-center gap-2">
                 <h2 className="text-3xl font-bold text-[#C9082A] mb-2">{teamNames.home}</h2>
                 {homeInBonus && (
@@ -138,10 +138,11 @@ export function Scoreboard({
               )}
             </div>
 
-            <div className="text-2xl font-bold px-8">VS</div>
+            <div className="text-2xl font-bold px-8 hidden md:block">VS</div>
+            <div className="text-2xl font-bold py-4 block md:hidden">VS</div>
 
             {/* Away Team */}
-            <div className="text-center flex-1">
+            <div className="text-center flex-1 w-full">
               <div className="flex items-center justify-center gap-2">
                 <h2 className="text-3xl font-bold text-[#17408B] mb-2">{teamNames.away}</h2>
                 {awayInBonus && (

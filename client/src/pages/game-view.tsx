@@ -408,7 +408,44 @@ export default function GameView() {
     <div className="min-h-screen bg-[#F4F4F4] pb-8">
       <div className="container mx-auto px-4 py-8">
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          {/* Botones de control en móvil - mostrados arriba del marcador */}
+          <div className="mb-4 flex flex-wrap justify-center gap-2 md:hidden">
+            {/* Mostrar botones de control del partido solo para administradores */}
+            {isAdmin && !isGameFinished ? (
+              <>
+                <Button 
+                  onClick={() => setShowFinishQuarterConfirm(true)}
+                  className="bg-[#17408B] hover:bg-opacity-90"
+                >
+                  <Timer className="h-4 w-4 mr-2" />
+                  Finalizar {quarterDescription}
+                </Button>
+                <Button
+                  onClick={() => setShowFinishGameConfirm(true)}
+                  className="bg-[#C9082A] hover:bg-opacity-90"
+                >
+                  <Flag className="h-4 w-4 mr-2" />
+                  Finalizar Partido
+                </Button>
+              </>
+            ) : isGameFinished ? (
+              <Button
+                onClick={() => getChronicle.mutate()}
+                className="bg-[#17408B] hover:bg-opacity-90"
+                disabled={getChronicle.isPending}
+              >
+                <BookOpen className="h-4 w-4 mr-2" />
+                {getChronicle.isPending ? "Generando..." : "Leer Crónica"}
+              </Button>
+            ) : null}
+            <Button onClick={() => setShowTeamStats(true)}>
+              <BarChart2 className="h-4 w-4 mr-2" />
+              Ver Estadísticas por Equipo
+            </Button>
+          </div>
+
+          {/* Layout para pantallas medianas y grandes */}
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between">
             <Scoreboard
               game={currentGame}
               players={players}
@@ -422,7 +459,8 @@ export default function GameView() {
                 }
               }}
             />
-            <div className="flex flex-col gap-2">
+            {/* Botones de control para pantallas medianas y grandes */}
+            <div className="hidden md:flex md:flex-col gap-2">
               {/* Mostrar botones de control del partido solo para administradores */}
               {isAdmin && !isGameFinished ? (
                 <>
