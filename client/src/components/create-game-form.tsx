@@ -26,10 +26,23 @@ export function CreateGameForm() {
 
   const createGame = useMutation({
     mutationFn: async (data: { homeTeamId: number; awayTeamId: number }) => {
+      // Obtener el token de autenticación
+      const token = localStorage.getItem('auth_token');
+      
+      if (!token) {
+        throw new Error("Debes iniciar sesión como administrador para crear un partido");
+      }
+
+      // Configurar los headers con el token de autenticación
+      const headers = {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
+      };
+      
       // Primero creamos el juego en estado 'pending'
       const createRes = await fetch("/api/games", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           ...data,
           status: "pending"
@@ -38,15 +51,18 @@ export function CreateGameForm() {
 
       if (!createRes.ok) {
         const error = await createRes.json();
-        throw new Error(error.message);
+        throw new Error(error.message || "Error al crear el partido");
       }
 
       const game = await createRes.json();
 
-      // Luego actualizamos el estado a 'in_progress'
+      // Luego actualizamos el estado a 'in_progress' usando el mismo token
       const updateRes = await fetch(`/api/games/${game.id}/status`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
         body: JSON.stringify({ status: "in_progress" }),
       });
 

@@ -75,8 +75,22 @@ export default function GameView() {
 
   const finishGame = useMutation({
     mutationFn: async () => {
+      // Obtener el token de autenticación
+      const token = localStorage.getItem('auth_token');
+      
+      if (!token) {
+        throw new Error("Debes iniciar sesión como administrador para finalizar el partido");
+      }
+
+      // Configurar los headers con el token de autenticación
+      const headers = {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
+      };
+      
       const res = await fetch(`/api/games/${currentGame?.id}/finish`, {
         method: "POST",
+        headers
       });
       if (!res.ok) {
         const error = await res.json();
@@ -112,12 +126,26 @@ export default function GameView() {
 
   const nextQuarter = useMutation({
     mutationFn: async () => {
+      // Obtener el token de autenticación
+      const token = localStorage.getItem('auth_token');
+      
+      if (!token) {
+        throw new Error("Debes iniciar sesión como administrador para avanzar al siguiente cuarto");
+      }
+
+      // Configurar los headers con el token de autenticación
+      const headers = {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
+      };
+      
       const res = await fetch(`/api/games/${currentGame?.id}/next-quarter`, {
         method: "POST",
+        headers
       });
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message);
+        throw new Error(error.message || "Error al avanzar al siguiente cuarto");
       }
       return res.json();
     },

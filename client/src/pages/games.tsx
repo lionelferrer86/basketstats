@@ -37,12 +37,25 @@ export default function GamesPage() {
 
   const deleteGame = useMutation({
     mutationFn: async (gameId: number) => {
+      // Obtener el token de autenticación
+      const token = localStorage.getItem('auth_token');
+      
+      if (!token) {
+        throw new Error("Debes iniciar sesión como administrador para eliminar un partido");
+      }
+
+      // Configurar los headers con el token de autenticación
+      const headers = {
+        "Authorization": `Bearer ${token}`
+      };
+      
       const res = await fetch(`/api/games/${gameId}`, {
         method: "DELETE",
+        headers
       });
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message);
+        throw new Error(error.message || "Error al eliminar el partido");
       }
       return res.json();
     },

@@ -529,7 +529,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.patch("/api/games/:id/status", async (req, res) => {
+  app.patch("/api/games/:id/status", authenticateJWT, async (req, res) => {
     const { status } = req.body;
     if (!status || !["pending", "in_progress", "finished"].includes(status)) {
       res.status(400).json({ message: "Estado inválido" });
@@ -556,7 +556,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/games/:id/finish", async (req, res) => {
+  app.post("/api/games/:id/finish", authenticateJWT, async (req, res) => {
     try {
       const gameId = parseInt(req.params.id);
       const game = await storage.updateGameStatus(gameId, "finished");
@@ -622,7 +622,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/games/:id/next-quarter", async (req, res) => {
+  app.post("/api/games/:id/next-quarter", authenticateJWT, async (req, res) => {
     try {
       const game = await storage.getGame(parseInt(req.params.id));
       if (!game) {
