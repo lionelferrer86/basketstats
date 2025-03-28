@@ -1,0 +1,18 @@
+// Middleware para verificar JWT y autenticar al usuario
+const authenticateJWT = (req: any, res: any, next: any) => {
+  // Obtener el token del header de autorización
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'No autorizado' });
+  }
+
+  const token = authHeader.split(' ')[1];
+  
+  try {
+    jwt.verify(token, JWT_SECRET);
+    next();
+  } catch (error) {
+    console.log("Error verificando token JWT:", error);
+    return res.status(403).json({ message: 'Token inválido o expirado' });
+  }
+};
