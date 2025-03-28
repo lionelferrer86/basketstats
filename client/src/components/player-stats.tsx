@@ -27,7 +27,7 @@ function StatsDialog({ player, isOpen, onClose }: {
 }) {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[425px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Estadísticas de {player.name}</DialogTitle>
         </DialogHeader>
@@ -38,33 +38,33 @@ function StatsDialog({ player, isOpen, onClose }: {
           </div>
           <div className="grid grid-cols-3 gap-4 border-b pb-4">
             <div className="text-center">
-              <div className="text-xl font-bold">{player.onePointShots}</div>
+              <div className="text-xl font-bold">{player.onePointShots || 0}</div>
               <div className="text-sm text-gray-500">Tiros de 1pt</div>
             </div>
             <div className="text-center">
-              <div className="text-xl font-bold">{player.twoPointShots}</div>
+              <div className="text-xl font-bold">{player.twoPointShots || 0}</div>
               <div className="text-sm text-gray-500">Tiros de 2pts</div>
             </div>
             <div className="text-center">
-              <div className="text-xl font-bold">{player.threePointShots}</div>
+              <div className="text-xl font-bold">{player.threePointShots || 0}</div>
               <div className="text-sm text-gray-500">Tiros de 3pts</div>
             </div>
           </div>
-          <div className="grid grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="text-center">
-              <div className="text-xl font-bold">{player.rebounds}</div>
+              <div className="text-xl font-bold">{player.rebounds || 0}</div>
               <div className="text-sm text-gray-500">Rebotes</div>
             </div>
             <div className="text-center">
-              <div className="text-xl font-bold">{player.assists}</div>
+              <div className="text-xl font-bold">{player.assists || 0}</div>
               <div className="text-sm text-gray-500">Asistencias</div>
             </div>
             <div className="text-center">
-              <div className="text-xl font-bold">{player.blocks}</div>
+              <div className="text-xl font-bold">{player.blocks || 0}</div>
               <div className="text-sm text-gray-500">Tapones</div>
             </div>
             <div className="text-center">
-              <div className="text-xl font-bold">{player.fouls}</div>
+              <div className="text-xl font-bold">{player.fouls || 0}</div>
               <div className="text-sm text-gray-500">Faltas</div>
             </div>
           </div>

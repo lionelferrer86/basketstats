@@ -136,13 +136,13 @@ export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogPro
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[800px]">
+      <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Estadísticas por Equipo</DialogTitle>
         </DialogHeader>
 
         <Tabs defaultValue="home" className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-2 sticky top-0 z-10 bg-white">
             <TabsTrigger
               value="home"
               className="data-[state=active]:bg-[#C9082A] data-[state=active]:text-white"
@@ -157,12 +157,16 @@ export function TeamStatsDialog({ isOpen, onClose, players }: TeamStatsDialogPro
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="home" className="mt-4">
-            <TeamTable players={homePlayers} />
+          <TabsContent value="home" className="mt-4 overflow-x-auto">
+            <div className="min-w-[600px]">
+              <TeamTable players={homePlayers} />
+            </div>
           </TabsContent>
 
-          <TabsContent value="away" className="mt-4">
-            <TeamTable players={awayPlayers} />
+          <TabsContent value="away" className="mt-4 overflow-x-auto">
+            <div className="min-w-[600px]">
+              <TeamTable players={awayPlayers} />
+            </div>
           </TabsContent>
         </Tabs>
 
