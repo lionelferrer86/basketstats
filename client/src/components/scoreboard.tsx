@@ -3,9 +3,10 @@ import { useTeamNames } from "@/contexts/TeamContext";
 import { TeamStatsDialog } from "./team-stats-dialog";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Player as GamePlayer, Game } from "@shared/schema";
-import { AlertTriangle, Mic } from "lucide-react";
+import { AlertTriangle, Mic, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth, UserRole } from "@/contexts/AuthContext";
+import { useState, useEffect } from "react";
 
 interface ScoreboardProps {
   game: Game;
@@ -29,6 +30,51 @@ export function Scoreboard({
 
   const homeInBonus = game.homeFoulsInQuarter >= 5;
   const awayInBonus = game.awayFoulsInQuarter >= 5;
+  
+  // Estados para controlar si los equipos están grabando
+  const [isHomeRecording, setIsHomeRecording] = useState(false);
+  const [isAwayRecording, setIsAwayRecording] = useState(false);
+  
+  // Escuchar eventos de grabación iniciada y finalizada
+  useEffect(() => {
+    const handleRecordingStarted = (e: CustomEvent) => {
+      const team = e.detail?.team;
+      if (team === 'home') {
+        setIsHomeRecording(true);
+        setIsAwayRecording(false);
+      } else if (team === 'away') {
+        setIsAwayRecording(true);
+        setIsHomeRecording(false);
+      }
+    };
+    
+    const handleRecordingStopped = () => {
+      setIsHomeRecording(false);
+      setIsAwayRecording(false);
+    };
+    
+    window.addEventListener('voice-recording-started', handleRecordingStarted as EventListener);
+    window.addEventListener('voice-recording-stopped', handleRecordingStopped as EventListener);
+    
+    return () => {
+      window.removeEventListener('voice-recording-started', handleRecordingStarted as EventListener);
+      window.removeEventListener('voice-recording-stopped', handleRecordingStopped as EventListener);
+    };
+  }, []);
+  
+  // Función para manejar el clic en los botones de grabación
+  const handleRecordButtonClick = (team: 'home' | 'away') => {
+    // Si ya está grabando para este equipo, emitir un evento para detener la grabación
+    if ((team === 'home' && isHomeRecording) || (team === 'away' && isAwayRecording)) {
+      const event = new CustomEvent('stop-voice-recording');
+      window.dispatchEvent(event);
+    } else {
+      // Si no está grabando, iniciar la grabación
+      if (onStartRecording) {
+        onStartRecording(team);
+      }
+    }
+  };
 
   return (
     <>
@@ -69,12 +115,24 @@ export function Scoreboard({
               {isAdmin && isGameActive && onStartRecording && (
                 <div className="mt-4">
                   <Button
-                    onClick={() => onStartRecording('home')}
-                    className="p-2 rounded flex items-center justify-center gap-2 text-white"
-                    style={{ backgroundColor: "#C9082A" }}
+                    onClick={() => handleRecordButtonClick('home')}
+                    className={`p-2 rounded flex items-center justify-center gap-2 text-white ${isHomeRecording ? 'animate-pulse' : ''}`}
+                    style={{ 
+                      backgroundColor: isHomeRecording ? "#ff5252" : "#C9082A",
+                      boxShadow: isHomeRecording ? "0 0 15px rgba(201, 8, 42, 0.7)" : "none"
+                    }}
                   >
-                    <Mic className="h-5 w-5" />
-                    <span>Registrar evento</span>
+                    {isHomeRecording ? (
+                      <>
+                        <MicOff className="h-5 w-5 animate-bounce" />
+                        <span>Detener grabación</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="h-5 w-5" />
+                        <span>Registrar evento</span>
+                      </>
+                    )}
                   </Button>
                 </div>
               )}
@@ -116,12 +174,24 @@ export function Scoreboard({
               {isAdmin && isGameActive && onStartRecording && (
                 <div className="mt-4">
                   <Button
-                    onClick={() => onStartRecording('away')}
-                    className="p-2 rounded flex items-center justify-center gap-2 text-white"
-                    style={{ backgroundColor: "#17408B" }}
+                    onClick={() => handleRecordButtonClick('away')}
+                    className={`p-2 rounded flex items-center justify-center gap-2 text-white ${isAwayRecording ? 'animate-pulse' : ''}`}
+                    style={{ 
+                      backgroundColor: isAwayRecording ? "#3965c3" : "#17408B",
+                      boxShadow: isAwayRecording ? "0 0 15px rgba(23, 64, 139, 0.7)" : "none"
+                    }}
                   >
-                    <Mic className="h-5 w-5" />
-                    <span>Registrar evento</span>
+                    {isAwayRecording ? (
+                      <>
+                        <MicOff className="h-5 w-5 animate-bounce" />
+                        <span>Detener grabación</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="h-5 w-5" />
+                        <span>Registrar evento</span>
+                      </>
+                    )}
                   </Button>
                 </div>
               )}

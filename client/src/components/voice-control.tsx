@@ -303,6 +303,13 @@ export function VoiceControl() {
 
       mediaRecorder.onstop = () => {
         stream.getTracks().forEach(track => track.stop());
+        
+        // Emitir evento de grabación detenida
+        if (typeof window !== 'undefined') {
+          const event = new CustomEvent('voice-recording-stopped');
+          window.dispatchEvent(event);
+        }
+        
         if (audioBufferRef.current.length > 0) {
           processAudioBuffer();
         }
@@ -311,7 +318,16 @@ export function VoiceControl() {
       mediaRecorderRef.current = mediaRecorder;
       mediaRecorderRef.current.start(100);
       setIsRecording(true);
+      
+      // Emitir evento de grabación iniciada
+      if (typeof window !== 'undefined' && activeTeam) {
+        const event = new CustomEvent('voice-recording-started', { 
+          detail: { team: activeTeam } 
+        });
+        window.dispatchEvent(event);
+      }
 
+      // Establecer un tiempo máximo de grabación (5 segundos)
       recordingTimeoutRef.current = setTimeout(() => {
         if (mediaRecorderRef.current?.state === "recording") {
           mediaRecorderRef.current.stop();
@@ -321,7 +337,7 @@ export function VoiceControl() {
 
       toast({
         title: "Control de voz activado",
-        description: "Di tu orden claramente"
+        description: "Di tu orden claramente (máximo 5 segundos)"
       });
     } catch (error: any) {
       console.error("Error al iniciar la grabación:", error);
@@ -406,13 +422,22 @@ export function VoiceControl() {
         toggleRecording(team);
       }
     };
+    
+    // Escuchar el evento para detener la grabación desde el Scoreboard
+    const handleStopRecording = () => {
+      if (isRecording) {
+        stopRecording();
+      }
+    };
 
-    // Añadir el event listener
+    // Añadir los event listeners
     window.addEventListener('start-voice-recording', handleStartRecording as EventListener);
+    window.addEventListener('stop-voice-recording', handleStopRecording as EventListener);
 
     return () => {
-      // Limpiar el event listener al desmontar el componente
+      // Limpiar los event listeners al desmontar el componente
       window.removeEventListener('start-voice-recording', handleStartRecording as EventListener);
+      window.removeEventListener('stop-voice-recording', handleStopRecording as EventListener);
       
       if (recordingTimeoutRef.current) {
         clearTimeout(recordingTimeoutRef.current);
@@ -421,7 +446,7 @@ export function VoiceControl() {
         mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       }
     };
-  }, []);
+  }, [isRecording]);
 
   // Buscar colores de los equipos
   const getTeamColor = (isHome: boolean) => {
@@ -461,39 +486,83 @@ export function VoiceControl() {
           "El juego requiere ser activado. Ve a la página de partidos y cambia su estado a 'En progreso'."
         ) : isRecording ? (
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span>
-                Grabando para equipo: {activeTeam === 'home' ? teamNames.home : teamNames.away}
-                {isProcessing ? " (procesando...)" : ""}
-              </span>
-              {isProcessing && <div className="animate-spin h-4 w-4 border-2 border-[#C9082A] border-t-transparent rounded-full" />}
+            <div className="flex items-center justify-between bg-gray-800 text-white p-3 rounded-lg shadow-lg">
+              <div className="flex items-center">
+                <span className="relative mr-2">
+                  <Mic className={`h-5 w-5 ${activeTeam === 'home' ? 'text-[#ff5252]' : 'text-[#3965c3]'}`} />
+                  <span className={`absolute -top-1 -right-1 w-2 h-2 ${activeTeam === 'home' ? 'bg-[#ff5252]' : 'bg-[#3965c3]'} rounded-full animate-ping`}></span>
+                </span>
+                <span className="font-medium">
+                  Grabando para: <span className={`${activeTeam === 'home' ? 'text-[#ff5252]' : 'text-[#3965c3]'}`}>{activeTeam === 'home' ? teamNames.home : teamNames.away}</span>
+                  {isProcessing ? " (procesando...)" : ""}
+                </span>
+              </div>
+              {isProcessing && <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full" />}
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+            <div className="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden relative">
               <div
-                className={`h-full ${activeTeam === 'home' ? 'bg-[#17408B]' : 'bg-[#C9082A]'} ${isRecording ? 'animate-progress' : ''}`}
+                className={`h-full ${activeTeam === 'home' ? 'bg-[#17408B]' : 'bg-[#C9082A]'}`}
                 style={{
-                  width: '0%'
+                  width: isRecording ? '100%' : '0%',
+                  transition: 'width 5s linear'
                 }}
               />
+              {isRecording && (
+                <div className="absolute top-0 left-0 h-full w-2 bg-white opacity-70 animate-recording-pulse"></div>
+              )}
             </div>
-            <p>Di comandos simplificados <strong>sin mencionar el equipo</strong>:</p>
-            <ul className="list-disc pl-4">
-              <li>"triple para el 10"</li>
-              <li>"rebote para el 21"</li>
-              <li>"canasta del 15"</li>
-              <li>"falta del 22"</li>
-            </ul>
-            <p className="text-xs mt-2 italic">El sistema asignará automáticamente la acción al equipo {activeTeam === 'home' ? teamNames.home : teamNames.away}</p>
+            <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-200 mt-2">
+              <p className="font-medium text-sm mb-2">Comandos disponibles:</p>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="flex items-center text-sm text-gray-700">
+                  <span className="inline-block w-2 h-2 bg-green-500 rounded-full mr-2"></span>
+                  "Triple para el 10"
+                </div>
+                <div className="flex items-center text-sm text-gray-700">
+                  <span className="inline-block w-2 h-2 bg-blue-500 rounded-full mr-2"></span>
+                  "Rebote para el 21"
+                </div>
+                <div className="flex items-center text-sm text-gray-700">
+                  <span className="inline-block w-2 h-2 bg-orange-500 rounded-full mr-2"></span>
+                  "Canasta del 15"
+                </div>
+                <div className="flex items-center text-sm text-gray-700">
+                  <span className="inline-block w-2 h-2 bg-red-500 rounded-full mr-2"></span>
+                  "Falta del 22"
+                </div>
+              </div>
+              <p className="text-xs mt-3 text-gray-500 border-t border-gray-200 pt-2">
+                El sistema asignará la acción al equipo 
+                <span className={`${activeTeam === 'home' ? 'text-[#C9082A]' : 'text-[#17408B]'} font-medium`}> {activeTeam === 'home' ? teamNames.home : teamNames.away}</span>
+              </p>
+            </div>
           </div>
         ) : (
           <div className="space-y-4">
-            <p>Estado: listo para grabar</p>
-            <div className="bg-gray-100 p-3 rounded">
-              <p>Para iniciar la grabación, haz clic en los botones "Registrar evento" que aparecen debajo de los puntos de cada equipo en el marcador.</p>
-            </div>
-            <div className="text-xs mt-2 italic text-gray-500 border-t pt-2">
-              <p>Al seleccionar un equipo, podrás dar comandos de voz <strong>sin necesidad de mencionar el nombre del equipo</strong>.</p>
-              <p className="mt-1">Por ejemplo: "Triple para el 21", "Falta del 10", etc.</p>
+            <p className="font-medium">Estado: listo para grabar</p>
+            
+            <div className="bg-gray-100 p-4 rounded-lg shadow-sm border border-gray-200">
+              <h3 className="font-bold text-sm mb-2 text-gray-700 flex items-center">
+                <Mic className="h-4 w-4 mr-1 text-[#C9082A]" />
+                Cómo usar el control de voz:
+              </h3>
+              
+              <ol className="list-decimal pl-5 space-y-2 text-sm">
+                <li>Haz clic en el botón <strong>"Registrar evento"</strong> debajo de los puntos del equipo correspondiente.</li>
+                <li>El botón cambiará a <strong>"Detener grabación"</strong> mientras estés grabando.</li>
+                <li>Di tu comando de voz claramente (tienes 5 segundos).</li>
+                <li>La grabación se detendrá automáticamente o puedes hacer clic nuevamente en el botón para detenerla antes.</li>
+              </ol>
+              
+              <div className="mt-3 text-xs text-gray-600 border-t border-gray-200 pt-2">
+                <p>Ejemplos de comandos:</p>
+                <ul className="list-disc pl-4 mt-1 space-y-1">
+                  <li>"Triple para el 21"</li>
+                  <li>"Falta del 10"</li>
+                  <li>"Rebote para el 15"</li>
+                </ul>
+                <p className="mt-2 italic">No necesitas mencionar el nombre del equipo ya que el sistema lo infiere del botón que seleccionaste.</p>
+              </div>
             </div>
           </div>
         )}

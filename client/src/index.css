@@ -11,3 +11,24 @@
     @apply font-sans antialiased bg-background text-foreground;
   }
 }
+
+@keyframes recording-pulse {
+  0% {
+    left: -10%;
+    opacity: 0.7;
+  }
+  100% {
+    left: 110%;
+    opacity: 0.4;
+  }
+}
+
+@layer utilities {
+  .animate-recording-pulse {
+    animation: recording-pulse 1.5s infinite linear;
+  }
+  .animate-progress {
+    width: 100% !important;
+    transition: width 5s linear;
+  }
+}
