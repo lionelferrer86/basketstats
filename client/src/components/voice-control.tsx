@@ -139,13 +139,14 @@ export function VoiceControl() {
 
     try {
       setIsProcessing(true);
+      // Usar formato wav que es compatible con OpenAI
       const audioBlob = new Blob(audioBufferRef.current, {
-        type: 'audio/webm'
+        type: 'audio/wav'
       });
       audioBufferRef.current = [];
 
       const formData = new FormData();
-      formData.append('file', audioBlob, 'audio.webm');
+      formData.append('file', audioBlob, 'audio.wav');
       formData.append('model', 'whisper-1');
       formData.append('language', 'es');
       formData.append('response_format', 'json');
@@ -274,6 +275,7 @@ export function VoiceControl() {
       setHasPermission(true);
       audioBufferRef.current = [];
 
+      // Usar audio/webm para grabación, que es ampliamente compatible con navegadores
       const mediaRecorder = new MediaRecorder(stream, {
         mimeType: 'audio/webm'
       });
