@@ -358,10 +358,6 @@ export class DatabaseStorage implements IStorage {
 
     console.log(`Buscando jugadores para equipos ${game.homeTeamId} y ${game.awayTeamId}`);
     
-    // ENFOQUE RADICALMENTE DISTINTO:
-    // En lugar de modificar los jugadores existentes, obtendremos todos los jugadores
-    // de los equipos involucrados independientemente de su estado o juego asignado
-    
     // 1. Obtener TODOS los jugadores de los equipos involucrados
     const allTeamPlayers = await db
       .select()
@@ -385,20 +381,38 @@ export class DatabaseStorage implements IStorage {
     
     console.log(`Encontrados ${activeGameIds.length} partidos activos`);
     
-    // 3. Identificar jugadores que están en partidos activos (no los podemos reasignar)
-    const playersInActiveGames = allTeamPlayers.filter(p => 
-      p.gameId !== null && 
-      activeGameIds.includes(p.gameId)
+    // 3. Obtener todos los juegos finalizados relevantes en una sola consulta
+    const finishedGamesForPlayers = await db
+      .select()
+      .from(games)
+      .where(
+        and(
+          eq(games.status, 'finished'),
+          inArray(
+            games.id, 
+            // Extraer solo los IDs de los jugadores que están en juegos (no nulos)
+            [...new Set(allTeamPlayers
+              .filter(p => p.gameId !== null)
+              .map(p => p.gameId))]
+          )
+        )
+      );
+    
+    // Crear un mapa para acceso más rápido
+    const finishedGamesMap = new Map(
+      finishedGamesForPlayers.map(game => [game.id, game])
     );
     
-    console.log(`${playersInActiveGames.length} jugadores están en partidos activos y no pueden ser reasignados`);
-
     // Generar una lista de los jugadores que ya están en este partido (por si es un reinicio)
     const playerIdsInThisGame = new Set(allTeamPlayers
       .filter(p => p.gameId === gameId)
       .map(p => p.id));
-
-    // 4. Para cada jugador del equipo, debemos evaluar si lo asignamos al juego actual
+    
+    // Preparar las operaciones masivas
+    const playerUpdates = []; // Actualizaciones para jugadores existentes
+    const newPlayerInserts = []; // Inserciones para jugadores nuevos (clonados)
+    
+    // 4. Procesar todos los jugadores y preparar las operaciones en lotes
     for (const player of allTeamPlayers) {
       // Si el jugador ya está en este partido, no hacer nada
       if (playerIdsInThisGame.has(player.id)) {
@@ -414,41 +428,50 @@ export class DatabaseStorage implements IStorage {
 
       // Si el jugador está en un partido finalizado, no alteramos su registro original
       // pero creamos uno nuevo (clonado) para este partido
-      if (player.gameId !== null) {
-        // Comprobar si el juego es finalizado
-        const [existingGame] = await db
-          .select()
-          .from(games)
-          .where(eq(games.id, player.gameId));
+      if (player.gameId !== null && finishedGamesMap.has(player.gameId)) {
+        console.log(`Jugador ${player.name} (#${player.number}) del equipo ${player.team} está en un partido finalizado (ID: ${player.gameId}). Se creará una copia para el nuevo partido.`);
         
-        if (existingGame && existingGame.status === 'finished') {
-          console.log(`Jugador ${player.name} (#${player.number}) del equipo ${player.team} está en un partido finalizado (ID: ${player.gameId}). Se creará una copia para el nuevo partido.`);
-          
-          // Crear una copia nueva del jugador para este partido
-          const [newPlayer] = await db
-            .insert(players)
-            .values({
-              name: player.name,
-              number: player.number,
-              team: player.team,
-              gameId,
-              points: 0,
-              twoPointShots: 0,
-              threePointShots: 0,
-              onePointShots: 0,
-              rebounds: 0,
-              assists: 0,
-              blocks: 0,
-              fouls: 0
-            })
-            .returning();
-            
-          console.log(`Creado nuevo registro para ${player.name} (#${player.number}) del equipo ${player.team} con ID ${newPlayer.id} para el partido ${gameId}`);
-          continue; // Saltamos al siguiente jugador ya que este ya ha sido procesado
-        }
+        // Agregar a la lista de nuevos jugadores a insertar
+        newPlayerInserts.push({
+          name: player.name,
+          number: player.number,
+          team: player.team,
+          gameId,
+          points: 0,
+          twoPointShots: 0,
+          threePointShots: 0,
+          onePointShots: 0,
+          rebounds: 0,
+          assists: 0,
+          blocks: 0,
+          fouls: 0
+        });
+      } else {
+        // Si no está en un partido finalizado, agregamos a la lista de actualizaciones
+        playerUpdates.push(player.id);
       }
-
-      // Si no está en un partido finalizado, asignamos el jugador original a este partido
+    }
+    
+    // 5. Realizar las operaciones en lotes
+    
+    // 5.1 Insertar nuevos jugadores (clonados) en un solo lote
+    if (newPlayerInserts.length > 0) {
+      console.log(`Insertando ${newPlayerInserts.length} jugadores clonados en un solo lote...`);
+      const startTime = Date.now();
+      
+      const insertedPlayers = await db
+        .insert(players)
+        .values(newPlayerInserts)
+        .returning();
+        
+      console.log(`Clonación de ${insertedPlayers.length} jugadores completada en ${Date.now() - startTime}ms`);
+    }
+    
+    // 5.2 Actualizar jugadores existentes en un solo lote
+    if (playerUpdates.length > 0) {
+      console.log(`Actualizando ${playerUpdates.length} jugadores existentes en un solo lote...`);
+      const startTime = Date.now();
+      
       await db
         .update(players)
         .set({
@@ -462,9 +485,9 @@ export class DatabaseStorage implements IStorage {
           blocks: 0,
           fouls: 0
         })
-        .where(eq(players.id, player.id));
-      
-      console.log(`Jugador ${player.name} (#${player.number}) del equipo ${player.team} asignado al partido ${gameId}`);
+        .where(inArray(players.id, playerUpdates));
+        
+      console.log(`Actualización de ${playerUpdates.length} jugadores completada en ${Date.now() - startTime}ms`);
     }
     
     console.log(`Inicialización de jugadores para el partido ${gameId} completada.`);
