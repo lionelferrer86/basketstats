@@ -191,7 +191,22 @@ export class DatabaseStorage implements IStorage {
   }
 
   async addEvent(event: InsertEvent): Promise<GameEvent> {
-    const game = await this.getGame(event.gameId);
+    // Inicio del temporizador para medir performance
+    const startTime = Date.now();
+    
+    // Obtener juego, jugador y equipos en paralelo si es necesario
+    const gamePromise = this.getGame(event.gameId);
+    let playerPromise = null;
+    let teamsPromise = null;
+    
+    if (event.playerId) {
+      playerPromise = this.getPlayer(event.playerId);
+      // Solo obtenemos los equipos si es necesario
+      teamsPromise = db.select().from(teams);
+    }
+    
+    // Esperar a que se complete la consulta del juego
+    const game = await gamePromise;
     if (!game) throw new Error("Juego no encontrado");
 
     // Permitir eventos especiales como "Fin del partido" incluso cuando el juego está finalizado
@@ -202,99 +217,161 @@ export class DatabaseStorage implements IStorage {
     }
 
     let eventType = event.eventType;
+    let eventTxPromises = [];  // Array para almacenar promesas de transacciones
+    let collectiveFoulEvent = null;  // Para almacenar un posible evento adicional de faltas colectivas
 
     // Si hay un jugador asociado al evento
     if (event.playerId) {
-      const player = await this.getPlayer(event.playerId);
+      const player = await playerPromise;
       if (!player) throw new Error(`Jugador ${event.playerId} no encontrado`);
+
+      // Crear un mapa de equipos por ID para acceso rápido
+      const allTeams = await teamsPromise || [];
+      const teamsMap = new Map(allTeams.map(t => [t.id, t]));
+      
+      // Obtenemos homeTeam y awayTeam, ya sea del mapa o con consultas individuales
+      let homeTeam = teamsMap.get(game.homeTeamId);
+      let awayTeam = teamsMap.get(game.awayTeamId);
+      
+      // Si no tenemos los equipos en el mapa, los obtenemos directamente
+      if (!homeTeam) {
+        homeTeam = await this.getTeam(game.homeTeamId);
+      }
+      if (!awayTeam) {
+        awayTeam = await this.getTeam(game.awayTeamId);
+      }
+      if (!homeTeam || !awayTeam) throw new Error("Equipos no encontrados");
 
       const isHome = parseInt(player.team) === game.homeTeamId;
       const teamType = isHome ? "Local" : "Visitante";
 
-      // Obtener los nombres de los equipos
-      const homeTeam = await this.getTeam(game.homeTeamId);
-      const awayTeam = await this.getTeam(game.awayTeamId);
-      if (!homeTeam || !awayTeam) throw new Error("Equipos no encontrados");
-
       eventType = `${teamType}: ${player.name} `;
+      
+      // Variables para actualización de estadísticas
+      let points = undefined;
+      let rebounds = undefined;
+      let assists = undefined;
+      let blocks = undefined;
+      let fouls = undefined;
+      let isTwoPointer = false;
+      let isThreePointer = false;
+      let isOnePointer = false;
+      
+      // Nuevos valores para el juego
+      let newHomeScore = game.homeScore;
+      let newAwayScore = game.awayScore;
+      let newHomeFoulsInQuarter = game.homeFoulsInQuarter;
+      let newAwayFoulsInQuarter = game.awayFoulsInQuarter;
+      let reachedFoulLimit = false;
+      
+      // Procesar el tipo de evento
       if (event.points) {
+        points = event.points;
         eventType += `anotó ${event.points} puntos`;
-        const isTwoPointer = event.points === 2;
-        const isThreePointer = event.points === 3;
-
-        // Actualizar estadísticas del jugador
-        await this.updatePlayerStats(
-          player.id,
-          event.points,
-          undefined,
-          undefined,
-          isTwoPointer,
-          isThreePointer
-        );
-
-        // Actualizar el marcador del juego
+        
+        if (event.points === 2) {
+          isTwoPointer = true;
+        } else if (event.points === 3) {
+          isThreePointer = true;
+        } else if (event.points === 1) {
+          isOnePointer = true;
+        }
+        
+        // Actualizar marcador
         if (isHome) {
-          await this.updateGameScore(game.id, game.homeScore + event.points, game.awayScore);
+          newHomeScore += event.points;
         } else {
-          await this.updateGameScore(game.id, game.homeScore, game.awayScore + event.points);
+          newAwayScore += event.points;
         }
       } else if (event.eventType.toLowerCase().includes('rebote')) {
         eventType += 'capturó un rebote';
-        await this.updatePlayerStats(player.id, undefined, 1);
+        rebounds = 1;
       } else if (event.eventType.toLowerCase().includes('asistencia')) {
         eventType += 'dio una asistencia';
-        await this.updatePlayerStats(player.id, undefined, undefined, 1);
+        assists = 1;
+      } else if (event.eventType.toLowerCase().includes('tapón') || event.eventType.toLowerCase().includes('bloqueo')) {
+        eventType += 'realizó un tapón';
+        blocks = 1;
       } else if (event.eventType.toLowerCase().includes('falta')) {
-        const updatedPlayer = await this.updatePlayerStats(player.id, undefined, undefined, undefined, undefined, undefined, undefined, undefined, 1);
-        const numFaltas = updatedPlayer.fouls;
-
-        // Actualizar faltas colectivas del cuarto
+        fouls = 1;
+        
+        // Preparar la actualización de faltas colectivas
         if (isHome) {
-          const [updatedGame] = await db
-            .update(games)
-            .set({ homeFoulsInQuarter: game.homeFoulsInQuarter + 1 })
-            .where(eq(games.id, game.id))
-            .returning();
-
-          if (updatedGame.homeFoulsInQuarter === 5) {
-            eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
-            // Agregar evento adicional para el límite de faltas colectivas
-            await db.insert(gameEvents).values({
-              playerId: null,
-              team: null,
-              eventType: `¡Límite de faltas colectivas para el equipo ${homeTeam.name}!`,
-              gameId: game.id,
-              timestamp: new Date()
-            });
-          } else {
-            eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
-          }
+          newHomeFoulsInQuarter += 1;
+          reachedFoulLimit = newHomeFoulsInQuarter === 5;
         } else {
-          const [updatedGame] = await db
-            .update(games)
-            .set({ awayFoulsInQuarter: game.awayFoulsInQuarter + 1 })
-            .where(eq(games.id, game.id))
-            .returning();
-
-          if (updatedGame.awayFoulsInQuarter === 5) {
-            eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
-            // Agregar evento adicional para el límite de faltas colectivas
-            await db.insert(gameEvents).values({
-              playerId: null,
-              team: null,
-              eventType: `¡Límite de faltas colectivas para el equipo ${awayTeam.name}!`,
-              gameId: game.id,
-              timestamp: new Date()
-            });
-          } else {
-            eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
-          }
+          newAwayFoulsInQuarter += 1;
+          reachedFoulLimit = newAwayFoulsInQuarter === 5;
+        }
+        
+        // Actualizar jugador para obtener número de faltas
+        const updatedPlayerStats = {
+          points: points !== undefined ? player.points + points : player.points,
+          rebounds: rebounds !== undefined ? player.rebounds + rebounds : player.rebounds,
+          assists: assists !== undefined ? player.assists + assists : player.assists,
+          twoPointShots: isTwoPointer ? player.twoPointShots + 1 : player.twoPointShots,
+          threePointShots: isThreePointer ? player.threePointShots + 1 : player.threePointShots,
+          onePointShots: isOnePointer ? player.onePointShots + 1 : player.onePointShots,
+          blocks: blocks !== undefined ? player.blocks + blocks : player.blocks,
+          fouls: fouls !== undefined ? player.fouls + fouls : player.fouls
+        };
+        
+        const numFaltas = updatedPlayerStats.fouls;
+        eventType += `cometió una falta (${numFaltas}${numFaltas >= 5 ? ' - Fuera por faltas' : ''})`;
+        
+        // Si se alcanza el límite de faltas colectivas, crear evento adicional
+        if (reachedFoulLimit) {
+          const teamName = isHome ? homeTeam.name : awayTeam.name;
+          collectiveFoulEvent = {
+            playerId: null,
+            team: null,
+            eventType: `¡Límite de faltas colectivas para el equipo ${teamName}!`,
+            gameId: game.id,
+            timestamp: new Date()
+          };
         }
       } else {
         eventType += event.eventType;
       }
+      
+      // 1. Actualizar estadísticas del jugador
+      eventTxPromises.push(
+        db.update(players)
+          .set({
+            points: points !== undefined ? player.points + points : player.points,
+            rebounds: rebounds !== undefined ? player.rebounds + rebounds : player.rebounds,
+            assists: assists !== undefined ? player.assists + assists : player.assists,
+            twoPointShots: isTwoPointer ? player.twoPointShots + 1 : player.twoPointShots,
+            threePointShots: isThreePointer ? player.threePointShots + 1 : player.threePointShots,
+            onePointShots: isOnePointer ? player.onePointShots + 1 : player.onePointShots,
+            blocks: blocks !== undefined ? player.blocks + blocks : player.blocks,
+            fouls: fouls !== undefined ? player.fouls + fouls : player.fouls
+          })
+          .where(eq(players.id, player.id))
+      );
+      
+      // 2. Actualizar marcador y/o faltas colectivas del juego
+      if (newHomeScore !== game.homeScore || newAwayScore !== game.awayScore || 
+          newHomeFoulsInQuarter !== game.homeFoulsInQuarter || newAwayFoulsInQuarter !== game.awayFoulsInQuarter) {
+        eventTxPromises.push(
+          db.update(games)
+            .set({
+              homeScore: newHomeScore,
+              awayScore: newAwayScore,
+              homeFoulsInQuarter: newHomeFoulsInQuarter,
+              awayFoulsInQuarter: newAwayFoulsInQuarter
+            })
+            .where(eq(games.id, game.id))
+        );
+      }
     }
 
+    // 3. Ejecutar todas las actualizaciones en paralelo
+    if (eventTxPromises.length > 0) {
+      await Promise.all(eventTxPromises);
+    }
+    
+    // 4. Insertar el evento principal
     const [newEvent] = await db
       .insert(gameEvents)
       .values({
@@ -303,7 +380,13 @@ export class DatabaseStorage implements IStorage {
         timestamp: new Date()
       })
       .returning();
+    
+    // 5. Insertar evento adicional de faltas colectivas si es necesario
+    if (collectiveFoulEvent) {
+      await db.insert(gameEvents).values(collectiveFoulEvent);
+    }
 
+    console.log(`Evento procesado en ${Date.now() - startTime}ms: ${eventType}`);
     return newEvent;
   }
 
@@ -381,22 +464,17 @@ export class DatabaseStorage implements IStorage {
     
     console.log(`Encontrados ${activeGameIds.length} partidos activos`);
     
-    // 3. Obtener todos los juegos finalizados relevantes en una sola consulta
+    // 3. Obtener todos los juegos finalizados
+    // Primero, obtenemos los IDs de juegos finalizados que son relevantes
+    const gameIds = allTeamPlayers
+      .filter(p => p.gameId !== null)
+      .map(p => p.gameId as number);
+    
+    // Luego, obtenemos todos los juegos finalizados
     const finishedGamesForPlayers = await db
       .select()
       .from(games)
-      .where(
-        and(
-          eq(games.status, 'finished'),
-          inArray(
-            games.id, 
-            // Extraer solo los IDs de los jugadores que están en juegos (no nulos)
-            [...new Set(allTeamPlayers
-              .filter(p => p.gameId !== null)
-              .map(p => p.gameId))]
-          )
-        )
-      );
+      .where(eq(games.status, 'finished'));
     
     // Crear un mapa para acceso más rápido
     const finishedGamesMap = new Map(
